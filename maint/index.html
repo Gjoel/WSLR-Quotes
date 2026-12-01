@@ -21,7 +21,9 @@
 <style>
   html, body { margin:0; height:100%; background:#0b6e8a; overflow:hidden; }
   /* the app's tab bar stays clear of the iPhone home bar and the notch */
-  .wrap { position:fixed; inset:0; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box; background:#f2f5f7; }
+  /* 1 Dec 2026: the strip behind the iPhone clock is the same teal as the app's header (it was pale grey, with white
+     clock text on it, and looked like a blurred band across the top); the strip under the tab bar is white like the bar */
+  .wrap { position:fixed; inset:0; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%); }
   iframe { width:100%; height:100%; border:0; display:block; background:#f2f5f7; }
   .splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#fff; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#66727f; transition:opacity .3s; }
   .splash img { width:160px; height:auto; }
