@@ -3,10 +3,18 @@
 <head>
 <meta charset="utf-8">
 <!--
-  WSLR Maintenance - home-screen launcher (23 Nov 2026).
+  WSLR Maintenance - home-screen launcher (23 Nov 2026; 1 Dec 2026: top band and bottom gap on iPhones).
   Google does not let an Apps Script web app set its own home-screen icon, so staff add THIS page to their home
   screen instead: it carries the WSLR logo (iPhone apple-touch-icon, Android manifest) and opens the Maintenance
   View app full screen inside it. Nothing here stores or sends anything; the staff PIN is asked by the app itself.
+
+  Two iPhone habits this page works around (seen on Joel's phone, 1 Dec 2026):
+  1. iOS lays a soft band in the page's background colour (teal) over the top of the screen, behind the clock. Over a
+     light screen it shows as a blurred teal band, so every screen is teal at the top: this opening screen is teal,
+     and the app's header (and its PIN screen) are teal too.
+  2. As a home-screen app the page is given a screen that is shorter than the phone by the height of the clock strip,
+     leaving a dead strip at the bottom. fit() measures that and fills the strip with white, like the tab bar above
+     it. The app itself is never made taller than the space iOS reports, so the tab bar can never be pushed off screen.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WSLR Maintenance</title>
@@ -20,21 +28,27 @@
 <link rel="manifest" href="manifest.webmanifest">
 <style>
   html, body { margin:0; height:100%; background:#0b6e8a; overflow:hidden; }
-  /* the app's tab bar stays clear of the iPhone home bar and the notch */
-  /* 1 Dec 2026: the strip behind the iPhone clock is the same teal as the app's header (it was pale grey, with white
-     clock text on it, and looked like a blurred band across the top); the strip under the tab bar is white like the bar */
-  .wrap { position:fixed; inset:0; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%); }
+  /* the strip behind the iPhone clock is teal like the app's header; the strip under the tab bar is white like the bar */
+  .wrap { position:fixed; inset:0; box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%);
+    padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
+    /* when the screen iOS gives is already short of the bottom (--short), the home bar is below it: less padding, or none */
+    padding-bottom:max(0px, calc(env(safe-area-inset-bottom) - var(--short, 0px))); }
   iframe { width:100%; height:100%; border:0; display:block; background:#f2f5f7; }
-  .splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#fff; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#66727f; transition:opacity .3s; }
-  .splash img { width:160px; height:auto; }
-  .splash a { color:#0b6e8a; font-weight:600; text-decoration:none; margin-top:20px; font-size:13px; }
+  /* iPhone home-screen app only (set by fit): the page may be as tall as the phone, and the dead strip is filled white */
+  html.ios, html.ios body { height:auto; overflow:visible; overscroll-behavior:none; }
+  .fill { display:none; position:absolute; left:0; right:0; background:#fff; }
+  html.ios .fill { display:block; }
+  .splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b6e8a; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#d3e8ee; transition:opacity .3s; }
+  .splash img { width:190px; height:auto; }
+  .splash a { color:#fff; font-weight:600; text-decoration:none; margin-top:20px; font-size:13px; }
   .splash.gone { opacity:0; pointer-events:none; }
 </style>
 </head>
 <body>
-<div class="wrap"><iframe id="app" title="WSLR Maintenance" allow="clipboard-write"></iframe></div>
+<div class="wrap" id="wrap"><iframe id="app" title="WSLR Maintenance" allow="clipboard-write"></iframe></div>
+<div class="fill" id="fill"></div>
 <div class="splash" id="splash">
-  <img src="icon-512.png" alt="Surf Leisure Resort">
+  <img src="logo-white.png" alt="Surf Leisure Resort">
   <div>Opening…</div>
   <a id="direct" href="#">Not opening? Tap here</a>
 </div>
@@ -44,6 +58,24 @@
   var f = document.getElementById('app'), s = document.getElementById('splash');
   f.addEventListener('load', function () { setTimeout(function () { s.classList.add('gone'); }, 400); });
   f.src = APP;
+
+  // iPhone home-screen app: is the screen iOS gives us shorter than the phone? Then fill the strip left at the bottom.
+  function fit() {
+    if (window.navigator.standalone !== true) return;   // only iPhones and iPads opened from the home screen say true
+    var de = document.documentElement, fill = document.getElementById('fill');
+    var tall = Math.max(screen.height, screen.width), wide = Math.min(screen.height, screen.width);
+    var want = window.innerHeight >= window.innerWidth ? tall : wide;
+    var short = Math.round(want - window.innerHeight);
+    var ok = short >= 0 && short <= 140;                 // anything else is not a clock strip: leave the page alone
+    if (!ok) short = 0;
+    de.classList.toggle('ios', ok);
+    de.style.minHeight = document.body.style.minHeight = ok ? want + 'px' : '';
+    de.style.setProperty('--short', short + 'px');
+    fill.style.top = window.innerHeight + 'px'; fill.style.height = short + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function () { setTimeout(fit, 350); });
 </script>
 </body>
 </html>
