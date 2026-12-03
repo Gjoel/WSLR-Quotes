@@ -2515,6 +2515,9 @@ const INFO_SECTIONS = [
    text:"1. Once your quote is accepted we make an unconfirmed booking and email you a deposit invoice. 2. The deposit is {deposit} per cabin, {depositsite} per campsite and {depositroom} per conference room, payable within {depositdays} of the invoice, to secure your reservation and any church discount. If it is not received we will be in touch, and an unconfirmed booking can be cancelled. 3. Once the deposit is paid, {halfpct} of the total is due {halflead} prior to arrival (as soon as possible if you book inside that time). 4. The remaining balance is due {balancewhen} and must be paid before keys are handed over. It is payable by EFT, cash, EFTPOS, Mastercard or Visa. A {bond} security bond is required, paid prior to or on arrival, and is refunded on departure provided the Code of Conduct has been followed. Deposit and bond funds may be applied towards the cost of repairing any damage caused by a member of your group. All prices include GST and are subject to change."},
   {id:"cancel", title:"Cancellation conditions", why:"on for every quote",
    text:"Groups of more than {bigunits} cabins and campsites may cancel more than {cancelpct} of their cabins and campsites without penalty up to {cancelbiglead} prior to arrival, and up to {cancelpct} of them without penalty up to {cancellead} prior to arrival. Groups of {bigunits} cabins and campsites or fewer may cancel without penalty up to {cancellead} prior to arrival. Within {cancellead} of arrival nothing can be cancelled without penalty: cabins and campsites cancelled from then on are charged at the full rate, so all numbers must be final {cancellead} before your event. In peak season / periods there are no refundable deposits unless the cancellation is made at least 1 month before the arrival date; if cancelled at least one month before arrival, the deposit will be refunded less a $50 booking fee."},
+  /* Joel 3 Dec 2026: in case of any issue with the lease. On for every quote and always printed in full */
+  {id:"ownership", title:"Acknowledgements of Ownership", why:"on for every quote",
+   text:"Wollongong Surf Leisure Resort (WSLR) respectfully acknowledges the Dharawal people as the traditional custodians of the land on which we welcome all people to Wollongong. Wollongong City Council is the modern day owner of this land and provides WSLR with operating approval where, for over 40 years, we have welcomed and served our guests. WSLR respectfully advises that if it is ever without approval to operate on this land, reservations unable to be honoured would be necessarily cancelled and fully refunded in full settlement of those reservations."},
   {id:"conduct", title:"Code of conduct", why:"auto for group stays",
    text:"A responsible adult must be nominated as your Group Manager, and agrees to assist with all conduct and security matters concerning your group; this assistance is essential between 9.00pm and 8.00am. The following are breaches of the Code of Conduct: loutish behaviour by any member of your group; noise emanating from a unit after 10.00pm (this breach may result in the eviction of your entire group, with no credit or refund granted); excessive noise after 10.00pm from a room containing more persons than indicated on the rooming list (a double breach); and the excessive use of alcohol or offensive language. The Group Manager is not permitted to depart the WSLR grounds while any member of the group remains on site, and the Group Manager's nominated mobile phone must not be switched off at any time during your stay."},
   {id:"checkin", title:"Check-in, check-out & facilities", why:"auto for group stays",
@@ -2566,6 +2569,7 @@ function autoSectionIds(){
     booking_info: true,
     deposit: true,
     cancel: true,
+    ownership: true,
     conduct: accom,
     checkin: accom,
     final_conf: accom,
@@ -2576,7 +2580,9 @@ function autoSectionIds(){
 }
 function activeSectionIds(){
   if(Q.sections && typeof Q.sections === "object"){
-    return INFO_SECTIONS.filter(s => Q.sections[s.id]).map(s => s.id);
+    /* a quote whose sections were set by hand before this section existed still gets it
+       (unless someone unticks it for that quote) */
+    return INFO_SECTIONS.filter(s => Q.sections[s.id] || (s.id === "ownership" && Q.sections[s.id] === undefined)).map(s => s.id);
   }
   return autoSectionIds();
 }
