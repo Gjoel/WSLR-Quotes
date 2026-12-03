@@ -14634,6 +14634,10 @@ function buildQuoteFromInterest(ref){
   const missed = [];
   /* a school camp priced on the website's school box: it becomes a school package (below) */
   const sc = interestSchoolOf(e);
+  /* 3 Dec 2026: the website box prices at today's rate, so a stay from 27 Sep 2027 takes the later rate */
+  if(sc && sc.base && sc.base === schoolBaseFor(sc.level, plToday()) && schoolBaseFor(sc.level) > sc.base){
+    sc.base = schoolBaseFor(sc.level);
+  }
   if(sc && sc.base && schoolBaseFor(sc.level) && sc.base !== schoolBaseFor(sc.level))
     missed.push("the website showed " + money0(sc.base) + " per person per night for " + sc.level + " but the house rate is " + money0(schoolBaseFor(sc.level)) + " (the quote starts at the website price)");
   /* the cabins */
