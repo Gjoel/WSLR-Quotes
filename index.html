@@ -10538,7 +10538,7 @@ function submitDirty(){
    accepting, and carry on later from the same link on any device. The quote server keeps them
    on the quote as q.orgDraft (code.gs 13.22); nothing is emailed or booked, and the status does
    not change. A staff save or their acceptance replaces the quote, which drops the draft. */
-const ORG_SAVE = {busy: false, sig: ""};
+const ORG_SAVE = {busy: false, sig: "", shown: false};
 function orgDraftNow(){
   return {contact: Q.contact || "", org: Q.org || "", email: Q.email || "", mobile: Q.mobile || "", event: Q.event || "",
     guests: Q.guests, dateStart: Q.dateStart || "", dateEnd: Q.dateEnd || "",
@@ -10553,11 +10553,13 @@ function orgSaveBtnHTML(){
   const saved = Q.orgDraft && Q.orgDraft.at && !orgSaveDirty();
   const when = saved ? new Date(Q.orgDraft.at).toLocaleString("en-AU", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}) : "";
   return '<button type="button" class="btn ghost" id="orgSaveBtn"' + (ORG_SAVE.busy ? ' disabled' : '') +
-    ' title="Keep your changes and come back to them later from this same link. Nothing is booked until you accept.">' +
-    (ORG_SAVE.busy ? 'Saving…' : saved ? '✓ Saved ' + esc(when) : 'Save for later') + '</button>';
+    ' title="Keep your changes on this link, so you can come back to them or share them with your group. Nothing is booked until you accept.">' +
+    (ORG_SAVE.busy ? 'Saving…' : saved ? '✓ Saved ' + esc(when) + ' · Share' : 'Save &amp; share') + '</button>';
 }
-function orgSaveNow(){
-  if(!orgSaveOn() || ORG_SAVE.busy) return;
+function orgSaveNow(opts){
+  opts = opts || {};
+  const then = typeof opts.then === "function" ? opts.then : null;
+  if(!orgSaveOn() || ORG_SAVE.busy){ if(then) then(false); return; }
   const draft = orgDraftNow();
   const sig = orgDraftSig(draft);
   ORG_SAVE.busy = true;
@@ -10567,17 +10569,21 @@ function orgSaveNow(){
     if(ok){
       Q.orgDraft = Object.assign(draft, {at: at || new Date().toISOString()});
       ORG_SAVE.sig = sig;
-      showToast("Saved. Open this same link any time, on any device, to carry on where you left off. Nothing is booked until you accept.");
+      ORG_SAVE.shown = true;
+      if(opts.quiet) showToast("Saved. Anyone with your link now sees these changes. Nothing is booked until you accept.");
+      else orgShareModal(true);
     } else if(why === "expired" || why === "unavailable"){
       ACCEPT_BLOCK_REPLY = why;
       renderClient(); syncSideNote();
       const b = quoteAcceptBlock();
       showToast((b ? b.title : "This quote is no longer available.") + " " + ACCEPT_BLOCK_CALL, true);
+      if(then) then(false);
       return;
     } else {
       showToast("Your changes could not be saved just now" + (why ? " (" + why + ")" : "") + ". Please try again in a minute. They stay on this page until you close it.", true);
     }
     updateSubmitState();
+    if(then) then(!!ok);
   };
   const run = (typeof google !== "undefined" && google.script && google.script.run) ? google.script.run : null;
   if(run){
@@ -10600,7 +10606,86 @@ function orgSaveNow(){
       }, () => done(false, "", "no connection"));
   }catch(e){ done(false, "", "no connection"); }
 }
-document.addEventListener("click", e => { if(e.target && e.target.id === "orgSaveBtn") orgSaveNow(); });
+document.addEventListener("click", e => {
+  if(!e.target || e.target.id !== "orgSaveBtn") return;
+  if(Q.orgDraft && Q.orgDraft.at && !orgSaveDirty() && !ORG_SAVE.busy) orgShareModal(false);
+  else orgSaveNow();
+});
+/* ---------- Save & share (Joel, 3 Dec 2026) ----------
+   Once saved, the organiser gets their link to pass round the group: copy it, email it, or the
+   phone's own share sheet. Anyone who opens it sees the saved changes (applyOrgDraft) and can
+   change and save them again; nothing is booked until someone accepts. A downloaded PDF says
+   which version it is and carries the link (orgSavedPrintHTML). */
+function orgShareLink(){ return linkForToken(organiserToken()); }
+function orgSavedWhen(){
+  return (Q.orgDraft && Q.orgDraft.at) ? new Date(Q.orgDraft.at).toLocaleString("en-AU", {day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit"}) : "";
+}
+function orgShareModal(justSaved){
+  const link = orgShareLink();
+  if(!link){ showToast("Saved. Open this same link any time to carry on. Nothing is booked until you accept."); return; }
+  const when = orgSavedWhen();
+  const subj = "Our quote " + Q.num + " from " + VENUE;
+  const body = "Hi,\n\nHere is our quote " + Q.num + (Q.event ? " for " + Q.event : "") + " from " + VENUE +
+    (when ? ", with the changes saved on " + when : "") + ":\n\n" + link +
+    "\n\nYou can look through it, change it and save it again. Nothing is booked until it is accepted.";
+  /* a page in someone else's frame may not be allowed the phone's share sheet */
+  const fp = document.featurePolicy || document.permissionsPolicy;
+  const canShare = !!navigator.share && (!fp || !fp.allowsFeature || fp.allowsFeature("web-share"));
+  openWslrModal(
+    '<h4>' + (justSaved ? '✓ Saved. ' : '') + 'Share your quote with your group</h4>' +
+    '<p>' + (when ? 'Changes saved on <b>' + esc(when) + '</b>. ' : '') +
+      'Anyone you send this link to sees the quote as saved, can download it as a PDF, and can change it and save it again. Nothing is booked until someone accepts it.</p>' +
+    '<input type="text" id="osLink" readonly value="' + esc(link) + '" aria-label="Your quote link" ' +
+      'style="width:100%; box-sizing:border-box; padding:9px 10px; font:inherit; font-size:13.5px; border:1px solid var(--grid); border-radius:7px; background:#fff">' +
+    '<div class="modalrow">' +
+      '<button type="button" class="btn accept" id="osCopy">Copy link</button>' +
+      '<a class="btn ghost" id="osMail" target="_top" href="mailto:?subject=' + encodeURIComponent(subj) + '&amp;body=' + encodeURIComponent(body) + '">Email it</a>' +
+      (canShare ? '<button type="button" class="btn ghost" id="osShare">Share…</button>' : '') +
+      '<button type="button" class="btn ghost" id="osClose">Close</button>' +
+    '</div>');
+  const inp = document.getElementById("osLink");
+  inp.addEventListener("focus", () => inp.select());
+  const copied = () => { const b = document.getElementById("osCopy"); if(b) b.textContent = "✓ Copied"; };
+  const copyOld = () => { try{ inp.focus(); inp.select(); if(document.execCommand("copy")) copied(); else inp.select(); }catch(e){ inp.select(); } };
+  document.getElementById("osCopy").addEventListener("click", () => {
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(copied, copyOld);
+    else copyOld();
+  });
+  const sh = document.getElementById("osShare");
+  if(sh) sh.addEventListener("click", () => {
+    navigator.share({title: subj, text: "Our quote " + Q.num + " from " + VENUE + ". Nothing is booked until it is accepted.", url: link})
+      .catch(e => { if(!e || e.name !== "AbortError") copyOld(); });
+  });
+  document.getElementById("osClose").addEventListener("click", closeWslrModal);
+}
+/* the line at the top of a downloaded PDF saying which version it is, with the link */
+function orgSavedPrintHTML(onePage){
+  if(!orgSaveOn()) return '';
+  const dirty = orgSaveDirty();
+  if(!dirty && !ORG_SAVE.shown) return '';
+  const link = orgShareLink();
+  const sent = Q.status === "Submitted" || Q.status === "Accepted" || Q.accepted;
+  const now = new Date().toLocaleString("en-AU", {day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit"});
+  const txt = dirty
+    ? 'Printed ' + now + ' with changes that have not been saved, so the quote online does not show them yet.'
+    : 'Saved version: changes saved ' + orgSavedWhen() + (sent ? ', not yet sent to us.' : ', not yet accepted.');
+  return '<div class="orgsavednote" style="margin:' + (onePage ? '8px 0 0' : '0 0 12px') + '; padding:' + (onePage ? '5px 9px' : '7px 11px') +
+    '; border-left:3px solid #2a78d6; background:#f1f6fc; border-radius:4px; font-size:' + (onePage ? '9.5px' : '10pt') +
+    '; line-height:1.45; color:#1b2a38; -webkit-print-color-adjust:exact; print-color-adjust:exact">' + esc(txt) +
+    (link ? '<br>See it, change it or accept it online: <a href="' + esc(link) + '" style="color:#1c5cab">' + esc(link) + '</a>' : '') + '</div>';
+}
+/* Download PDF with unsaved changes: offer to save first, so the PDF and the link match */
+function orgPdfAsk(go){
+  openWslrModal(
+    '<h4>Save your changes first?</h4>' +
+    '<p>You have changes that are not saved yet. Save them and anyone with your link sees the same as this PDF.</p>' +
+    '<div class="modalrow">' +
+      '<button type="button" class="btn accept" id="opSave">Save, then download</button>' +
+      '<button type="button" class="btn ghost" id="opJust">Download without saving</button>' +
+    '</div>');
+  document.getElementById("opSave").addEventListener("click", () => { closeWslrModal(); orgSaveNow({quiet: true, then: () => go()}); });
+  document.getElementById("opJust").addEventListener("click", () => { closeWslrModal(); go(); });
+}
 /* when the page opens: bring back what they saved, if it is newer than what they last sent us */
 function applyOrgDraft(){
   const d = Q.orgDraft;
@@ -11621,6 +11706,7 @@ function onePageQuoteHtml(ed){
     '<div class="ev">' + (ed ? esc([ed.head.dates, String(ed.head.guests || "").trim() ? ed.head.guests + ' guests' : ''].filter(x => String(x || '').trim()).join(' · '))
       : fmtRange(Q.dateStart, Q.dateEnd) + ' · ' + esc(Q.guests) + ' guests') + '</div>' +
     (school ? '<div class="ev" style="color:#1b2a38;font-weight:600">' + esc(school) + '</div>' : '') +
+    (ed ? '' : orgSavedPrintHTML(true)) +
     ((ed ? ed.lines.some(l => l.on) : pricedLines().length)
       ? '<table class="it"><thead><tr><th>Item</th><th class="n">Qty</th>' +
           (showPrices ? '<th class="n">Unit</th><th class="n">Total</th>' : '') + '</tr></thead><tbody>' +
@@ -13619,7 +13705,7 @@ function renderClient(){
     ? '<div class="qp-totals">' + totalsHTML(t, "Total") + '</div>' + perPersonHTML(t) + '<div class="qp-aud">All prices are in Australian dollars (AUD) and include GST</div>'
     : (pm === "nototal" ? '<div class="qp-aud">All prices are in Australian dollars (AUD) and include GST</div>'
        : '<div class="qp-pricenote">Pricing for this package is available from our functions team.</div>');
-  const printSummary = '<div class="qp-printonly">' +
+  const printSummary = '<div class="qp-printonly">' + orgSavedPrintHTML(false) +
     (pricedLines().length
       ? '<div class="tablewrap"><table class="qp-table"><thead><tr><th>Item</th><th class="num">Qty</th>' + (showPrices ? '<th class="num">Unit</th><th class="num">Total</th>' : '') + '</tr></thead><tbody>' + printRows + '</tbody></table></div>' + printTotals
       : (displayLines().length ? '' : '<p class="cb-hint">No selections yet.</p>')) +
@@ -17939,7 +18025,12 @@ function commitEdits(){
   renderClient();
 }
 function downloadPDF(opts){
+  if(opts && opts.type === "click") opts = null;   /* a button's click event */
   commitEdits();
+  if(!(opts && opts.orgAsked) && orgSaveOn() && !ORG_SAVE.busy && orgSaveDirty() && !quoteAcceptBlock()){
+    orgPdfAsk(() => downloadPDF(Object.assign({}, opts || {}, {orgAsked: true})));
+    return;
+  }
   /* staff with an edited printout saved (Edit & print, 26 Oct 2026): that is what prints, unless the
      quote has changed since and they would rather print it as it is now */
   if(!(opts && opts.noEdit) && !asOrg() && Q.printEdit && Q.printEdit.use !== false){
@@ -18075,6 +18166,7 @@ if(CLIENT_MODE){
   normalizeQuote(Q, BOOT.quote);
   /* Save for later (19 Oct 2026): what they saved last time */
   const orgRestored = !STAFF_VIEW && applyOrgDraft();
+  ORG_SAVE.shown = orgRestored;
   renderTplOptions();
   renderPrevOptions();
   renderSettings();
@@ -18091,8 +18183,9 @@ if(CLIENT_MODE){
   syncSideNote();
   ORG_SAVE.sig = orgDraftSig(orgDraftNow());
   if(orgRestored){
-    setTimeout(() => showToast("Welcome back. We have brought back the changes you saved on " +
-      new Date(Q.orgDraft.at).toLocaleString("en-AU", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}) + ". Nothing is booked until you accept."), 400);
+    ORG_SAVE.shown = true;
+    setTimeout(() => showToast("This quote shows the changes saved on " +
+      new Date(Q.orgDraft.at).toLocaleString("en-AU", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}) + ". Nothing is booked until it is accepted."), 400);
     /* their saved dates may not be the ones the page was opened with: ask RMS about them */
     if(Q.dateStart !== BOOT.quote.dateStart || (Q.dateEnd || "") !== (BOOT.quote.dateEnd || ""))
       serverAvailCheck(r => { if(r) clientTrim("On your saved dates,"); refresh(); });
