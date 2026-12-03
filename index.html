@@ -4116,8 +4116,8 @@ const TEMPLATES = [
 /* the two standing school templates read their price from the Settings tab */
 function builtInSchoolTemplates(){
   return ["Primary", "High school"].map(level => ({
-    name: "SCHOOL GROUPS · " + level + " (bed & breakfast " + money0(schoolBaseFor(level)) + "pp, tick the meals you want)",
-    school: {level: level, base: schoolBaseFor(level)}
+    name: "SCHOOL GROUPS · " + level + " (bed & breakfast " + schoolRateWords(level) + ", tick the meals you want)",
+    school: {level: level, base: schoolBaseFor(level), house: true}
   }));
 }
 /* ---------- SCHOOL GROUPS (2027 packages) ----------
@@ -4316,7 +4316,36 @@ function schoolDietFor(level){ return SCHOOL_DIET[level] !== undefined ? SCHOOL_
 function schoolExtraPrice(id, level){ return id === "diet" ? schoolDietFor(level) : SCHOOL_EXTRAS[id]; }
 /* bed & breakfast is the base; every other meal is ticked on and priced per person for
    the days it is wanted, so a group can have dinner every night and one packed lunch. */
-function schoolBaseFor(level){ return Number(schoolCfg().base[level]) || 0; }
+/* 3 Dec 2026 (Joel): school stays arriving on or after Mon 27 Sep 2027 (the catering rise date)
+   are $60 primary / $65 high school. The price list sheet wins when it has its own rows for
+   school_rate_primary / school_rate_high dated on or after that day. */
+const SCHOOL_RATE_LATER = {from: "2027-09-27", base: {"Primary": 60, "High school": 65}};
+const SCHOOL_RATE_CODE = {"Primary": "school_rate_primary", "High school": "school_rate_high"};
+function schoolBaseFor(level, iso){
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso : ((typeof Q !== "undefined" && Q && Q.dateStart) || "");
+  if(d && d >= SCHOOL_RATE_LATER.from && SCHOOL_RATE_LATER.base[level] !== undefined){
+    const code = SCHOOL_RATE_CODE[level];
+    const sheetLater = PL.rows.length && PL.rows.some(r => r[0] === code && r[2] >= SCHOOL_RATE_LATER.from);
+    if(sheetLater){ const v = plGet(code, d); if(v !== null) return v; }
+    return SCHOOL_RATE_LATER.base[level];
+  }
+  return Number(schoolCfg().base[level]) || 0;
+}
+/* the template's words: today's price, and the later one when it is different */
+function schoolRateWords(level){
+  const now = schoolBaseFor(level, plToday()), later = schoolBaseFor(level, SCHOOL_RATE_LATER.from);
+  return money0(now) + "pp" + (later !== now ? " (" + money0(later) + "pp from " + shortDateY(SCHOOL_RATE_LATER.from) + ")" : "");
+}
+/* a package on the house rate follows the quote's dates: moving the arrival across
+   27 Sep 2027 moves the price. It only changes when the dates change, so a quote that
+   was sent keeps its price when it is opened again. */
+function schoolRateFollow(){
+  if(CLIENT_MODE || quoteLocked() || !Q.school || !Q.school.house || !Q.school.level || !Q.dateStart) return;
+  if(Q.school.houseFor === Q.dateStart) return;
+  const b = schoolBaseFor(Q.school.level, Q.dateStart);
+  if(b > 0) Q.school.base = b;
+  Q.school.houseFor = Q.dateStart;
+}
 /* "Primary school group" / "High school group": the level already says "school" on one
    of them, so it is not said twice */
 function schoolLevelWords(level){
@@ -4907,6 +4936,7 @@ function applySchoolTemplate(sc){
   const keepDefault = canKeep && (sc.keepRooms !== undefined ? !!sc.keepRooms
     : (prevS.keepRooms !== undefined ? !!prevS.keepRooms : cameFromBooking()));
   const perNow = schoolPerRoom();
+  if(sc.house) sc = Object.assign({}, sc, {base: schoolBaseFor(sc.level)});
   let pack = Object.assign({level: sc.level, base: Number(sc.base) > 0 ? Number(sc.base) : schoolBaseRate(sc),
     packName: sc.packName || "", rates: Object.assign({}, prevS.level === sc.level ? (prevS.rates || {}) : {}, sc.rates || {}), keepRooms: keepDefault,
     per: {student: perNow.perStudent, teacher: perNow.perTeacher, driver: perNow.perDriver},
@@ -5099,7 +5129,9 @@ function buildSchoolQuote(sc, counts){
   /* the per-room numbers are set BEFORE the rooming is worked out, so schoolGroups()
      and everything under it uses this quote's own numbers from here on */
   const per = (sc.per && typeof sc.per === "object") ? sc.per : ((Q.school || {}).per || null);
-  Q.school = Object.assign({}, Q.school, {level: sc.level, base: Number(sc.base) || schoolBaseRate(sc), meals: schoolMealsOf(sc),
+  const baseNow = Number(sc.base) || schoolBaseRate(sc);
+  const onHouse = baseNow === schoolBaseFor(sc.level);
+  Q.school = Object.assign({}, Q.school, {level: sc.level, base: baseNow, house: onHouse, houseFor: onHouse ? (Q.dateStart || "") : "", meals: schoolMealsOf(sc),
     rates: sc.rates || null, packName: sc.packName || "", teachersOwn: sc.teachersOwn !== false, keepRooms: keep, per: per});
   /* deposit + final payment only (kdCfg); staff can still type a part payment on Prepare.
      The 0% is written into the quote's own rules too, as the server (Deposit.gs depRules_,
@@ -17043,7 +17075,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
 
 /* ---------- form bindings ---------- */
 function softRefresh(){ autosaveDraft(); renderBondField(); renderRoomDisc(); renderPrep(); renderSecBoxes(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
-function refresh(){ blockSync(); renderChurchBlock(); recurSync(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
+function refresh(){ blockSync(); renderChurchBlock(); recurSync(); schoolRateFollow(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
 
 
 /* ---------- quoting on a booking already in RMS ----------
