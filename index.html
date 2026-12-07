@@ -10774,6 +10774,8 @@ function wslrDepositInvoiceHtml(d) {
     /* 7 Dec 2026 multi-page (Joel, 7 Dec 2026: "equally split over 2 or more pages without it looking like it has been accidentally split") */
     ".lines th.r{text-align:right}.lines tr.g{page-break-after:avoid;break-after:avoid}" +
     ".pay,.msg,.box,.tot,.terms,.bond,.hdr,.two{page-break-inside:avoid;break-inside:avoid}.terms{orphans:3;widows:3}.pay+.terms,.terms+.terms{page-break-before:avoid;break-before:avoid}" +
+    /* the payment part is one block that never stands alone on a page: it moves to the next page whole, with the totals */
+    ".endblk{page-break-inside:avoid;break-inside:avoid}" +
     /* print: crisp dark text, the blue bars kept, no browser header or footer, one A4 sheet */
     "html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
     /* print: 184mm between the page margins; at zoom .86 the sheet is 214mm wide */
@@ -10815,7 +10817,7 @@ function wslrDepositInvoiceHtml(d) {
     });
   });
   if (!groups.length) h += "<tr><td colspan=\"4\" style=\"color:#4f5b66\">No lines</td></tr>";
-  h += "</tbody></table>";
+  h += "</tbody></table><div class=\"endblk\">";
   if (bill) {
     h += "<table class=\"tot\" style=\"width:100%;margin-top:6px\"><tr><td style=\"width:38%\"></td><td class=\"lbl\">Subtotal</td><td class=\"r\" style=\"width:110px\">" + m(subtotal) + "</td></tr>";
     (d.credits || []).forEach(function (c) { h += "<tr" + (c.paid ? "" : " class=\"cred\"") + "><td></td><td class=\"lbl\" style=\"white-space:normal\">" + e(c.label) + "</td><td class=\"r\">" + m(-c.amount) + "</td></tr>"; });
@@ -10860,7 +10862,7 @@ function wslrDepositInvoiceHtml(d) {
   if (bill) h += "<div class=\"terms\">This is not a tax invoice. It shows your whole booking as it stands today, priced from your current selection. The amounts due and their dates are in the payment plan above; the final account is prepared before arrival and may change if numbers change. Group bookings are held subject to our group booking terms, which were provided with your quote.</div>";
   else h += "<div class=\"terms\">Please pay by the due date and quote " + e(ref || "your quote number") + " as the payment reference. Your booking is held as unconfirmed until this deposit is received, and the deposit is credited to your final account. Group bookings are held subject to our group booking terms, which were provided with your quote.</div>";
   h += "<div class=\"terms\" style=\"margin-top:6px\">" + (bill ? "Full current bill" + (d.quoteNum ? " for quote " + e(d.quoteNum) : "") : "Deposit invoice" + (/\d/.test(String(d.number || "")) ? " " + e(d.number) : "")) + (d.preparedBy ? ", prepared by " + e(d.preparedBy) : "") + ", " + e(d.date || "") + ". " + e(biz.name) + ".</div>";
-  h += "</div></body></html>";
+  h += "</div></div></body></html>";
   return h;
 }
 
