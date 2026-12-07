@@ -7825,10 +7825,16 @@ function rmsTariffPlan(){
       if(left > 0) out.accom.push(Object.assign({id: x.b.id, qty: left, nights: nights, pct: pctOf(c, true), disc: kindOf(c, true, true)}, span(x)));
     });
   }
+  /* 7 Dec 2026 (Joel): the venue credit comes off each room's day before it goes to RMS, as it does on the quote.
+     Before, RMS got the price before the credit (UNSW 767524 $1,200 against the quote's $412.50). */
+  const vcTake = {};
+  venueCreditAlloc().days.forEach(dr => dr.rows.forEach(x => { if(x.take > 0) vcTake[dr.day + "|" + x.key] = (vcTake[dr.day + "|" + x.key] || 0) + x.take; }));
   venueDayRows().forEach(r => {
     if(!r.iso) return;
-    out.venues.push({key: r.key, iso: r.iso, price: r2(r.price), pct: pctOf(c, false), disc: kindOf(c, false, true)});
+    const credit = r2(Math.min(r.price, vcTake[r.day + "|" + r.key] || 0));
+    out.venues.push({key: r.key, iso: r.iso, price: r2(r.price - credit), credit: credit, pct: pctOf(c, false), disc: kindOf(c, false, true)});
   });
+  out.vc = 1;   // venue prices are after the venue credit
   VENUES.forEach(v => { if(venueDaysSel(v.key) > 0 && catEntry(v.fullId).on && venueIsFree(v)) out.free.push(v.key); });
   return out;
 }
