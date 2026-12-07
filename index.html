@@ -1230,6 +1230,7 @@
       content:"Page " counter(page) " of " counter(pages);
       font-size:8.5pt;
       color:#52514e;
+      font-family:Arial,Helvetica,sans-serif;
     }
   }
   @media print{
@@ -1240,6 +1241,16 @@
     .qp-sec{orphans:3; widows:3}
     .qp-sec h4{break-after:avoid}
     .qp-sechead{break-after:avoid}
+    /* 7 Dec 2026 (Joel: "split over 2 or more pages without it looking like it's been accidentally split"):
+       no row, total or box is ever cut in half (the totals stay with the last line of the table), a section
+       heading stays with its first line, the column headings come again at the top of a new page, and pages
+       2 onwards say whose quote they continue (setPrintFooter) */
+    .qp-table thead{display:table-header-group}
+    .qp-table tr{break-inside:avoid}
+    .qp-table tr.psec{break-after:avoid}
+    .qp-totals, .qp-incl, .qp-pay, .qp-notes, .qp-coc, .qp-wl, .keydates, .qp-head, .box{break-inside:avoid}
+    .qp-totals{break-before:avoid}
+    .qp-sec p, .qp-sec .sectext{orphans:3; widows:3}
     #tab-client{display:block !important}
     .wrap{max-width:none; padding:0}
     .clientwrap{display:block}
@@ -10759,13 +10770,26 @@ function wslrDepositInvoiceHtml(d) {
     ".tot .cred td{color:#3d6f2a}.tot .gstl td{font-size:9pt;color:#4f5b66;padding-top:2px}" +
     ".pay{margin-top:16px;border:1px solid #c9d4dc;background:#f7fafc;padding:9px 12px;font-size:10pt;line-height:1.5}" +
     ".terms{margin-top:14px;font-size:8.5pt;color:#3c4751;line-height:1.4}.msg{margin-top:12px;font-size:10pt;line-height:1.45;border-left:3px solid #f28c28;padding-left:10px}" +
-    "tr{page-break-inside:avoid}" +
+    "tr{page-break-inside:avoid;break-inside:avoid}thead{display:table-header-group}" +
+    /* 7 Dec 2026 multi-page (Joel, 7 Dec 2026: "equally split over 2 or more pages without it looking like it has been accidentally split") */
+    ".lines th.r{text-align:right}.lines tr.g{page-break-after:avoid;break-after:avoid}" +
+    ".pay,.msg,.box,.tot,.terms,.bond,.hdr,.two{page-break-inside:avoid;break-inside:avoid}.terms{orphans:3;widows:3}.pay+.terms,.terms+.terms{page-break-before:avoid;break-before:avoid}" +
     /* print: crisp dark text, the blue bars kept, no browser header or footer, one A4 sheet */
     "html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
-    "@page{size:A4;margin:0}" +
-    "@media print{body{padding:0}.sheet{width:210mm;min-height:0;padding:11mm 13mm 9mm;box-sizing:border-box}" +
-    ".sheet{-webkit-font-smoothing:antialiased}.lines td,.meta td,.box{color:#0d1a24}.terms{color:#2f3b45}}" +
+    /* print: 184mm between the page margins; at zoom .86 the sheet is 214mm wide */
+    "@media print{body{padding:0}.sheet{width:214mm;min-height:0;padding:0;box-sizing:border-box}" +
+    ".sheet{-webkit-font-smoothing:antialiased;zoom:.86}.lines td,.meta td,.box{color:#0d1a24}.terms{color:#2f3b45}}" +
     "@media (max-width:600px){body{padding:14px}.hdr td,.two>tbody>tr>td{display:block;width:auto!important;text-align:left}.biz{text-align:left;margin-top:8px}.two .box{margin-top:10px}}";
+  /* 7 Dec 2026 multi-page: every page says whose document it is and which page it is, so a second page reads as planned */
+  var pgq = function (s) { return String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/[\r\n]+/g, " "); };
+  var pgWho = (d.bill && (d.bill.group || d.bill.name)) || "";
+  var pgDoc = bill ? "Full current bill" + (d.quoteNum ? " for quote " + d.quoteNum : "") : "Deposit invoice" + (/\d/.test(String(d.number || "")) ? " " + d.number : "");
+  var pgFont = "font-family:Arial,Helvetica,sans-serif;font-size:8pt;color:#6b7782";
+  css += "@page{size:A4;margin:12mm 13mm 14mm;" +
+    "@bottom-left{content:\"" + pgq(biz.name + " \u00b7 " + pgDoc) + "\";" + pgFont + "}" +
+    "@bottom-right{content:\"Page \" counter(page) \" of \" counter(pages);" + pgFont + "}" +
+    "@top-left{content:\"" + pgq(pgDoc + (pgWho ? " \u00b7 " + pgWho : "") + " (continued)") + "\";" + pgFont + ";vertical-align:bottom;padding-bottom:3mm}}" +
+    "@page:first{@top-left{content:none}}";
   var h = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + e(d.number || title) + "</title><style>" + css + "</style></head><body><div class=\"sheet\">";
   h += "<table class=\"hdr\" style=\"width:100%\"><tr><td style=\"width:55%\">" + (d.logo ? "<img src=\"" + d.logo + "\" alt=\"" + e(biz.name) + "\" style=\"height:92px;width:auto\">" : "<b style=\"font-size:16pt;color:#0b5c8e\">" + e(biz.name) + "</b>") + "</td>" +
     "<td class=\"biz\"><b>" + e(biz.name) + "</b><br>ABN " + e(biz.abn) + "<br>" + e(biz.address) + "<br>" + e(biz.phone) + " &nbsp;|&nbsp; " + e(biz.email) + " &nbsp;|&nbsp; " + e(biz.web) + "</td></tr></table>";
@@ -10780,7 +10804,7 @@ function wslrDepositInvoiceHtml(d) {
     (d.quoteNum ? "<tr><td class=\"k\">Quote</td><td>" + e(d.quoteNum) + "</td></tr>" : "") +
     "</table></td><td style=\"width:50%\"><div class=\"box\"><div style=\"color:#4f5b66;font-size:9pt;margin-bottom:2px\">BILL TO</div><b>" + e(b.name) + "</b>" +
     (b.group ? "<br>" + e(b.group) : "") + (b.address ? "<br>" + e(b.address) : "") + (b.email ? "<br>" + e(b.email) : "") + (b.phone ? "<br>" + e(b.phone) : "") + "</div></td></tr></table>";
-  h += "<table class=\"lines\"><tr><th>Description</th><th class=\"r\" style=\"width:50px\">Qty</th><th class=\"r\" style=\"width:90px\">Unit</th><th class=\"r\" style=\"width:100px\">Amount</th></tr>";
+  h += "<table class=\"lines\"><thead><tr><th>Description</th><th class=\"r\" style=\"width:50px\">Qty</th><th class=\"r\" style=\"width:90px\">Unit</th><th class=\"r\" style=\"width:100px\">Amount</th></tr></thead><tbody>";
   groups.forEach(function (g) {
     var gTot = g.total !== undefined && g.total !== null;
     if (g.label) h += "<tr class=\"g" + (g.credit ? " cr" : "") + "\"><td colspan=\"" + (gTot ? 3 : 4) + "\">" + e(g.label) + (g.note ? "<span class=\"gnote\">" + e(g.note) + "</span>" : "") + "</td>" +
@@ -10791,7 +10815,7 @@ function wslrDepositInvoiceHtml(d) {
     });
   });
   if (!groups.length) h += "<tr><td colspan=\"4\" style=\"color:#4f5b66\">No lines</td></tr>";
-  h += "</table>";
+  h += "</tbody></table>";
   if (bill) {
     h += "<table class=\"tot\" style=\"width:100%;margin-top:6px\"><tr><td style=\"width:38%\"></td><td class=\"lbl\">Subtotal</td><td class=\"r\" style=\"width:110px\">" + m(subtotal) + "</td></tr>";
     (d.credits || []).forEach(function (c) { h += "<tr" + (c.paid ? "" : " class=\"cred\"") + "><td></td><td class=\"lbl\" style=\"white-space:normal\">" + e(c.label) + "</td><td class=\"r\">" + m(-c.amount) + "</td></tr>"; });
@@ -10819,7 +10843,7 @@ function wslrDepositInvoiceHtml(d) {
       "</table><div style=\"font-size:8.5pt;color:#4f5b66;margin-top:4px\">Based on your current selection. If numbers change, the later payments change with them; the deposit counts towards the part payment.</div></div>";
   }
   if (d.bondNote) {
-    h += "<div style=\"margin:8px 0 0;padding:7px 10px;border:1px solid #e0b25c;background:#fff8ea;border-radius:4px;font-size:9.5pt\"><b>SECURITY BOND</b>: " + e(d.bondNote) + "</div>";
+    h += "<div class=\"bond\" style=\"margin:8px 0 0;padding:7px 10px;border:1px solid #e0b25c;background:#fff8ea;border-radius:4px;font-size:9.5pt\"><b>SECURITY BOND</b>: " + e(d.bondNote) + "</div>";
   }
   if (d.message || (d.schedule && d.schedule.length)) {
     h += "<div class=\"msg\">" + (d.message ? e(d.message).replace(/\n/g, "<br>") : "") +
@@ -18017,8 +18041,13 @@ function setPrintFooter(){
     st.id = "printFooterCSS";
     document.head.appendChild(st);
   }
-  const label = (VENUE + " · Quote " + (Q.num || "")).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  st.textContent = '@page{ @bottom-left{ content:"' + label + '"; font-size:8pt; color:#898781; } }';
+  const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ");
+  const label = esc(VENUE + " · Quote " + (Q.num || ""));
+  /* 7 Dec 2026: pages 2 onwards carry a quiet line at the top saying whose quote they continue */
+  const who = Q.org || Q.contact || "";
+  const cont = esc("Quote " + (Q.num || "") + (who ? " · " + who : "") + " (continued)");
+  const font = "font-size:8pt; color:#898781; font-family:Arial,Helvetica,sans-serif";
+  st.textContent = '@page{ @bottom-left{ content:"' + label + '"; ' + font + '; } @top-left{ content:"' + cont + '"; ' + font + '; vertical-align:bottom; padding-bottom:3mm; } } @page:first{ @top-left{ content:none; } }';
 }
 window.addEventListener("beforeprint", function(){
   commitEdits();
