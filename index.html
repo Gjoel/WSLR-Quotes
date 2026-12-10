@@ -1336,11 +1336,17 @@
           <label>Guests<input id="f-guests" type="number" min="1"></label>
           <label>Mobile<input id="f-mobile" type="tel"></label>
           <label class="fwide">Postal address<input id="f-addr-line1" class="fAddr" data-a="line1" type="text" placeholder="Street address or PO Box" autocomplete="off"></label>
-          <label>Suburb / town<input id="f-addr-town" class="fAddr" data-a="town" type="text" autocomplete="off"></label>
-          <div class="fpair">
+          <label><span class="fAddrTownLbl">Suburb / town</span><input id="f-addr-town" class="fAddr" data-a="town" type="text" autocomplete="off"></label>
+          <div class="fpair addrAU">
             <label>State<select id="f-addr-state" class="fAddr" data-a="state"><option></option><option>NSW</option><option>ACT</option><option>VIC</option><option>QLD</option><option>SA</option><option>WA</option><option>TAS</option><option>NT</option></select></label>
             <label>Postcode<input id="f-addr-postcode" class="fAddr" data-a="postcode" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label>
           </div>
+          <div class="fpair addrOS" style="display:none">
+            <label>State / region<input id="f-addr-state-os" class="fAddr" data-a="state" type="text" maxlength="30" autocomplete="off"></label>
+            <label>ZIP / postcode<input id="f-addr-postcode-os" class="fAddr" data-a="postcode" type="text" maxlength="10" autocomplete="off"></label>
+          </div>
+          <label class="fwide addrOS" style="display:none">Country<input id="f-addr-country" class="fAddr" data-a="country" type="text" maxlength="40" autocomplete="off"></label>
+          <div class="fwide"><button type="button" class="btn ghost" id="f-addr-swap">Address outside Australia?</button></div>
         </div>
       </div>
       <div class="card">
@@ -10502,12 +10508,47 @@ function qpEventHTML(){
 
 /* ---- what was submitted vs what's on screen (drives the resubmit offer) ---- */
 function addressText(){
-  const a = Q.address || {};
-  return [a.line1, [a.town, a.state, a.postcode].filter(Boolean).join(" ")].map(x => String(x || "").trim()).filter(Boolean).join(", ");
+  return addressLine(Q.address);
+}
+/* 10 Dec 2026 (Joel): addresses outside Australia. Overseas when the box says so, or when the address
+   itself is (a country, or a state that is not one of ours, e.g. a group read from RMS).
+   Their state and ZIP are free text, the ZIP is optional and the country is needed instead. */
+const AU_STATES = ["NSW", "ACT", "VIC", "QLD", "SA", "WA", "TAS", "NT"];
+function addrOverseas(a){
+  a = a || {};
+  if(typeof a.overseas === "boolean") return a.overseas;
+  const c = String(a.country || "").trim();
+  if(c && !/^(australia|au|aus)$/i.test(c)) return true;
+  const st = String(a.state || "").trim().toUpperCase().replace(/\./g, "");
+  return !!st && AU_STATES.indexOf(st) < 0 && !/^(new south wales|australian capital territory|victoria|queensland|south australia|western australia|tasmania|northern territory)$/i.test(st);
+}
+function addressLine(a){
+  a = a || {};
+  return [a.line1, [a.town, a.state, a.postcode].filter(Boolean).join(" "), addrOverseas(a) ? a.country : ""]
+    .map(x => String(x || "").trim()).filter(Boolean).join(", ");
+}
+/* swap between the two kinds. What cannot carry over is cleared (a US state in the NSW list). */
+function swapAddrKind(){
+  const a = Object.assign({line1: "", town: "", state: "", postcode: ""}, Q.address || {});
+  const os = !addrOverseas(a);
+  if(os) a.overseas = true;
+  else { delete a.country; a.overseas = false; }
+  if(os && AU_STATES.indexOf(String(a.state || "").toUpperCase()) >= 0) a.state = "";
+  if(!os){
+    if(AU_STATES.indexOf(String(a.state || "").toUpperCase()) < 0) a.state = "";
+    if(!/^\d{4}$/.test(String(a.postcode || "").trim())) a.postcode = "";
+  }
+  Q.address = a;
 }
 function addressMissing(){
   const a = Q.address || {};
   const miss = [];
+  if(addrOverseas(a)){
+    if(!String(a.line1 || "").trim()) miss.push("street address");
+    if(!String(a.town || "").trim()) miss.push("city");
+    if(!String(a.country || "").trim()) miss.push("country");
+    return miss;
+  }
   if(!String(a.line1 || "").trim()) miss.push("street address");
   if(!String(a.town || "").trim()) miss.push("suburb");
   if(!/^\d{4}$/.test(String(a.postcode || "").trim())) miss.push("postcode");
@@ -10710,7 +10751,11 @@ function applyOrgDraft(){
   if(Q.submittedAt && String(d.at) <= String(Q.submittedAt)) return false;
   ["contact", "org", "email", "mobile", "event"].forEach(k => { if(typeof d[k] === "string") Q[k] = d[k]; });
   if(d.guests !== undefined) Q.guests = d.guests;
-  if(d.address && typeof d.address === "object") Q.address = Object.assign({line1: "", town: "", state: "", postcode: ""}, d.address);
+  if(d.address && typeof d.address === "object") {
+    /* the server's saved draft carries the four Australian boxes only: keep the country we already know */
+    const was = Q.address || {};
+    Q.address = Object.assign({line1: "", town: "", state: "", postcode: ""}, was.country ? {country: was.country} : {}, typeof was.overseas === "boolean" ? {overseas: was.overseas} : {}, d.address);
+  }
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(d.dateStart || "")) && !schoolDatesLocked()){ Q.dateStart = d.dateStart; Q.dateEnd = d.dateEnd || d.dateStart; }
   Q.sel = JSON.parse(JSON.stringify(d.sel));
   normalizeQuote(Q);
@@ -13409,10 +13454,25 @@ function detailNeeds(el){
   const k = el.dataset.f || el.dataset.a;
   const v = String(el.value || "").trim();
   if(k === "org") return false;
+  if(addrOverseas(Q.address) && (k === "postcode" || k === "state")) return false;
   if(k === "postcode") return !/^\d{4}$/.test(v);
   if(k === "email") return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
   if(k === "guests") return !(Number(v) > 0);
   return !v;
+}
+/* the organiser's town, state and postcode boxes, Australian or overseas (10 Dec 2026) */
+function addrBoxesHTML(){
+  const a = Q.address || {}, os = addrOverseas(a);
+  const inp = (label, k, extra) => '<label>' + label + '<input class="adInp" data-a="' + k + '" type="text" ' + extra + ' value="' + esc(a[k] || '') + '"></label>';
+  return (os
+    ? inp('City / town', 'town', 'autocomplete="address-level2"') +
+      inp('State / region', 'state', 'maxlength="30" autocomplete="address-level1"') +
+      inp('ZIP / postcode', 'postcode', 'maxlength="10" autocomplete="postal-code"') +
+      inp('Country', 'country', 'maxlength="40" autocomplete="country-name"')
+    : inp('Suburb / town', 'town', 'autocomplete="address-level2"') +
+      '<label>State<select class="adInp" data-a="state">' + [''].concat(AU_STATES).map(x => '<option' + ((a.state || '') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+      inp('Postcode', 'postcode', 'inputmode="numeric" maxlength="4" autocomplete="postal-code"')) +
+    '<div class="cdwide"><button type="button" class="btn ghost" id="adSwap">' + (os ? 'Use an Australian address' : 'Address outside Australia?') + '</button></div>';
 }
 function markDetailsNeed(){
   const box = document.getElementById("yourDetails");
@@ -13785,9 +13845,7 @@ function renderClient(){
           '<label>Mobile<input class="cdInp" data-f="mobile" type="tel" value="' + esc(Q.mobile) + '"></label>' +
           '<label>Guests<input class="cdInp" data-f="guests" type="number" min="1" value="' + esc(Q.guests) + '"></label>' +
           '<label class="cdwide">Postal address<input class="adInp" data-a="line1" type="text" autocomplete="street-address" placeholder="Street address or PO Box" value="' + esc((Q.address || {}).line1 || '') + '"></label>' +
-          '<label>Suburb / town<input class="adInp" data-a="town" type="text" autocomplete="address-level2" value="' + esc((Q.address || {}).town || '') + '"></label>' +
-          '<label>State<select class="adInp" data-a="state">' + ['', 'NSW', 'ACT', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT'].map(x => '<option' + (((Q.address || {}).state || '') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
-          '<label>Postcode<input class="adInp" data-a="postcode" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" value="' + esc((Q.address || {}).postcode || '') + '"></label>' +
+          addrBoxesHTML() +
         '</div>' +
         (recurOn() ? '' : '<p class="cb-hint" style="margin-top:8px">Your dates are below and you are welcome to move them. If a date has no price against it, press Request prices and we will send them back to you.</p>') +
       '</div>' +
@@ -14013,12 +14071,23 @@ function renderClient(){
   /* the organiser's own details: contact, organisation, email, mobile, event, guests (dates stay with staff) */
   page.querySelectorAll(".adInp").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", e => {
     if(!Q.address) Q.address = {};
+    if(typeof Q.address.overseas !== "boolean" && addrOverseas(Q.address)) Q.address.overseas = true;   // stays overseas while they type
     Q.address[e.target.dataset.a] = e.target.value;
     if(!CLIENT_MODE) syncAddrForm();   /* keep the staff form in step */
     markDetailsNeed();
     autosaveDraft();
     updateSubmitState();
   }));
+  const adSwap = document.getElementById("adSwap");
+  if(adSwap) adSwap.addEventListener("click", () => {
+    swapAddrKind();
+    if(!CLIENT_MODE) syncAddrForm();
+    autosaveDraft();
+    renderClient();
+    updateSubmitState();
+    const first = document.querySelector('#yourDetails .adInp[data-a="' + (addrOverseas(Q.address) ? "country" : "state") + '"]');
+    if(first) first.focus({preventScroll: true});
+  });
   page.querySelectorAll(".cdInp").forEach(el => el.addEventListener("input", e => {
     const f = e.target.dataset.f;
     Q[f] = (e.target.type === "number") ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value;
@@ -15177,7 +15246,7 @@ function pipeDetailsHTML(r){
   const block = (title, body) => body ? '<div class="pdblock"><h4>' + title + '</h4>' + body + '</div>' : '';
   const em = String(s.email || "").trim(), ph = String(s.mobile || "").trim();
   const a = s.address || {};
-  const addr = [a.line1, [a.town, a.state, a.postcode].filter(Boolean).join(" ")].map(x => String(x || "").trim()).filter(Boolean).join(", ");
+  const addr = addressLine(a);
   const nights = (s.dateStart && s.dateEnd) ? Math.round((new Date(s.dateEnd + "T12:00:00") - new Date(s.dateStart + "T12:00:00")) / 86400000) : 0;
   const cabins = (sel.accom || []).filter(b => (Number(b.qty) || 0) > 0 && !off(b.id)).map(b =>
     esc(b.qty + " × " + ((RATE[b.id] || {}).name || b.id) + ((b.from || b.to) ? " (" + shortRange(b.from || s.dateStart, b.to || s.dateEnd) + ")" : "")));
@@ -17644,10 +17713,21 @@ BINDINGS.forEach(pair => {
    organiser fills in under Your details, so it arrives filled in on their page */
 function syncAddrForm(){
   const a = Q.address || {};
+  const os = addrOverseas(a);
+  document.querySelectorAll(".addrAU").forEach(el => { el.style.display = os ? "none" : ""; });
+  document.querySelectorAll(".addrOS").forEach(el => { el.style.display = os ? "" : "none"; });
+  document.querySelectorAll(".fAddrTownLbl").forEach(el => { el.textContent = os ? "City / town" : "Suburb / town"; });
+  const sw = document.getElementById("f-addr-swap");
+  if(sw) sw.textContent = os ? "Use an Australian address" : "Address outside Australia?";
   document.querySelectorAll(".fAddr").forEach(el => { if(document.activeElement !== el) el.value = a[el.dataset.a] || ""; });
 }
+(function(){
+  const sw = document.getElementById("f-addr-swap");
+  if(sw) sw.addEventListener("click", () => { swapAddrKind(); syncAddrForm(); softRefresh(); autosaveDraft(); });
+})();
 document.querySelectorAll(".fAddr").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
   Q.address = Object.assign({line1: "", town: "", state: "", postcode: ""}, Q.address || {});
+  if(typeof Q.address.overseas !== "boolean" && addrOverseas(Q.address)) Q.address.overseas = true;   // stays overseas while they type
   Q.address[el.dataset.a] = el.value;
   softRefresh();
 }));
