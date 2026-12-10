@@ -609,7 +609,14 @@
   .ppl{display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--ink2)}
   .ppl input{width:60px; text-align:right; padding:4px 6px; font-size:13px}
   .churchrow{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
-  .churchrow select{width:auto; font-weight:600}
+  .churchrow select{width:auto; max-width:100%; font-weight:600}
+  .churchflag{margin:0 0 14px; padding:12px 16px; border:2px solid #d9a400; border-left-width:8px; border-radius:10px; background:#fff8e1; color:#3d2f00}
+  .churchflag.maybe{border-color:#c2410c; background:#ffe8d6; color:#5c1d00}
+  .churchflag.on{border-color:#2e7d32; background:#e8f5e9; color:#12391a}
+  .churchtick{display:flex; align-items:center; gap:10px; font-size:17px; font-weight:700; cursor:pointer}
+  .churchtick input{width:24px; height:24px; flex:0 0 auto; margin:0; cursor:pointer}
+  .churchstate{font-size:13.5px}
+  .churchjump{background:none; border:0; padding:0; font:inherit; color:var(--accent-dn); text-decoration:underline; cursor:pointer}
   .pkgfoot{font-size:12px; color:var(--muted); margin-top:8px}
   .sleeps{
     display:inline-block; font-size:11.5px; font-weight:700; letter-spacing:.3px; white-space:nowrap;
@@ -1323,6 +1330,20 @@
     </div>
     <div id="importBar" class="restorebar" style="display:none"></div>
 
+    <!-- 10 Dec 2026 (Joel): the church / ACNC tick sits at the top, so staff do not miss it -->
+    <div class="churchflag" id="churchFlag">
+      <div class="churchrow">
+        <label class="churchtick"><input type="checkbox" id="f-acnc"> <span>Registered church or ACNC charity?</span></label>
+        <span class="churchstate" id="churchState"></span>
+        <select id="f-church" style="display:none" aria-label="Church or charity discount tier">
+          <option value="0">No tier preset, the organiser picks</option>
+          <option value="20">Preset 20%, self catered / fewer than 3 catered main meals</option>
+          <option value="50">Preset 50%, 3+ group catered main meals, everyone catered for</option>
+        </select>
+      </div>
+      <div id="churchBlock"></div>
+    </div>
+
     <div class="grid2">
       <div class="card">
         <h2>Event &amp; client</h2>
@@ -1478,15 +1499,7 @@
         <div class="pkghead">
           <h3>Church or Charity Discount</h3>
         </div>
-        <div class="churchrow">
-          <label class="secitem" style="padding:0; font-weight:600"><input type="checkbox" id="f-acnc"> <span>This group is a registered church or ACNC charity</span></label>
-          <select id="f-church" style="display:none">
-            <option value="0">No tier preset, the organiser picks</option>
-            <option value="20">Preset 20%, self catered / fewer than 3 catered main meals</option>
-            <option value="50">Preset 50%, 3+ group catered main meals, everyone catered for</option>
-          </select>
-        </div>
-        <div id="churchBlock"></div>
+        <p class="hint" style="margin:0 0 6px">The tick box is now <button type="button" class="churchjump" id="churchJump">at the top of this tab</button>.</p>
         <p class="hint" style="margin-top:6px">Ticked: the 20%/50% concessional conditions appear on the quote and the organiser can pick their tier, choosing 50% without at least 3 group-catered main meals (with everyone staying onsite catered for) explains why it doesn't qualify. The discount applies to accommodation and venue hire only, never catering. Unticked: no church content appears anywhere.</p>
       </div>
 
@@ -17265,8 +17278,8 @@ function switchTab(name){
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
 /* ---------- form bindings ---------- */
-function softRefresh(){ autosaveDraft(); renderBondField(); renderRoomDisc(); renderPrep(); renderSecBoxes(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
-function refresh(){ blockSync(); renderChurchBlock(); recurSync(); schoolRateFollow(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
+function softRefresh(){ renderChurchFlag(); autosaveDraft(); renderBondField(); renderRoomDisc(); renderPrep(); renderSecBoxes(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
+function refresh(){ blockSync(); renderChurchBlock(); renderChurchFlag(); recurSync(); schoolRateFollow(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
 
 
 /* ---------- quoting on a booking already in RMS ----------
@@ -17838,6 +17851,31 @@ function renderLockSwitch(){
     done();
   });
 });
+/* 10 Dec 2026: the church / ACNC box at the top of tab 1. Amber until ticked, orange when the group's
+   name reads like a church or charity and it is not ticked, green once it is. A hint only: it never
+   ticks itself. Schools are left out, they have their own rates. */
+var CHURCH_WORDS = /\b(church(es)?|parish|ministr(y|ies)|diocese|congregation|chapel|cathedral|baptist|anglican|catholic|presbyterian|uniting|pentecostal|lutheran|methodist|adventist|orthodox|coptic|christian|gospel|bible|jesus|christ|hillsong|salvation army|salvos|vinnies|st vincent de paul|mosque|islamic|temple|hindu|sikh|gurdwara|buddhist|synagogue|charity|charitable)\b/i;
+function churchMaybe(){
+  if(Q.acnc || (typeof schoolOn === "function" && schoolOn())) return "";
+  const name = [Q.org, Q.event].map(x => String(x || "").trim()).filter(Boolean).join(" ");
+  if(/\b(school|college|grammar|preschool|university)\b/i.test(name) && !/\b(sunday school|bible college)\b/i.test(name)) return "";
+  const m = name.match(CHURCH_WORDS);
+  return m ? m[0] : "";
+}
+function renderChurchFlag(){
+  const box = document.getElementById("churchFlag"), st = document.getElementById("churchState");
+  if(!box || !st || !Q) return;
+  const word = churchMaybe();
+  box.classList.toggle("on", !!Q.acnc);
+  box.classList.toggle("maybe", !Q.acnc && !!word);
+  st.innerHTML = Q.acnc ? (blockChurchOff() ? "<b>✓ Yes.</b> No discount on these dates (block-out nights)." : (churchPctNow() > 0 ? "<b>✓ Yes.</b> " + churchPctNow() + "% off accommodation and venue hire." : "<b>✓ Yes.</b> The organiser can choose the 20% or 50% discount."))
+    : word ? "<b>⚠ Looks like one (“" + esc(word) + "” in the name).</b> Please check, and tick if so."
+    : "<b>Not ticked:</b> no church or charity discount. Check before you send.";
+}
+document.getElementById("churchJump").addEventListener("click", () => {
+  document.getElementById("churchFlag").scrollIntoView({behavior: "smooth", block: "center"});
+  document.getElementById("f-acnc").focus({preventScroll: true});
+});
 /* the block-out note under the church box (16 Nov 2026) */
 function renderChurchBlock(){
   const el = document.getElementById("churchBlock");
@@ -17864,6 +17902,7 @@ document.getElementById("f-church").addEventListener("change", e => {
 document.getElementById("f-acnc").addEventListener("change", e => {
   Q.acnc = e.target.checked;
   if(!Q.acnc){ Q.sel.church = 0; TIER_MSG = ""; }
+  document.getElementById("f-church").value = String(Q.sel.church || 0);   // not the last quote's choice
   document.getElementById("f-church").style.display = Q.acnc ? "" : "none";
   refresh();
   showToast(Q.acnc
