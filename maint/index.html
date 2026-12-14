@@ -15,6 +15,13 @@
   2. As a home-screen app the page is given a screen that is shorter than the phone by the height of the clock strip,
      leaving a dead strip at the bottom. fit() measures that and fills the strip with white, like the tab bar above
      it. The app itself is never made taller than the space iOS reports, so the tab bar can never be pushed off screen.
+
+  14 Dec 2026 (Joel's screenshots): on his phone the app IS drawn right to the bottom of the screen once the page is
+  made as tall as the phone, although iOS still reports the short height. The white fill then sat ON TOP of the tab
+  bar and hid it. So fit() now measures where the app really ends: the fill only covers a strip that is really left
+  over, it sits behind the app (never over it), and when the app reaches the bottom it keeps the usual gap for the
+  home bar. Also, after the keyboard closes, the page is put back and the app is made to lay itself out again
+  (iOS can leave it sitting too high, with an empty band under the tab bar).
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WSLR Maintenance</title>
@@ -29,16 +36,16 @@
 <style>
   html, body { margin:0; height:100%; background:#0b6e8a; overflow:hidden; }
   /* the strip behind the iPhone clock is teal like the app's header; the strip under the tab bar is white like the bar */
-  .wrap { position:fixed; inset:0; box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%);
+  .wrap { position:fixed; inset:0; z-index:1; box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%);
     padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
-    /* when the screen iOS gives is already short of the bottom (--short), the home bar is below it: less padding, or none */
+    /* when the app stops short of the bottom of the phone (--short, measured by fit), the home bar is below it: less padding, or none */
     padding-bottom:max(0px, calc(env(safe-area-inset-bottom) - var(--short, 0px))); }
   iframe { width:100%; height:100%; border:0; display:block; background:#f2f5f7; }
   /* iPhone home-screen app only (set by fit): the page may be as tall as the phone, and the dead strip is filled white */
   html.ios, html.ios body { height:auto; overflow:visible; overscroll-behavior:none; }
-  .fill { display:none; position:absolute; left:0; right:0; background:#fff; }
+  .fill { display:none; position:absolute; left:0; right:0; z-index:0; background:#fff; }   /* behind the app, never over it */
   html.ios .fill { display:block; }
-  .splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b6e8a; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#d3e8ee; transition:opacity .3s; }
+  .splash { position:fixed; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b6e8a; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#d3e8ee; transition:opacity .3s; }
   .splash img { width:190px; height:auto; }
   .splash a { color:#fff; font-weight:600; text-decoration:none; margin-top:20px; font-size:13px; }
   .splash.gone { opacity:0; pointer-events:none; }
@@ -62,20 +69,42 @@
   // iPhone home-screen app: is the screen iOS gives us shorter than the phone? Then fill the strip left at the bottom.
   function fit() {
     if (window.navigator.standalone !== true) return;   // only iPhones and iPads opened from the home screen say true
-    var de = document.documentElement, fill = document.getElementById('fill');
+    var de = document.documentElement, fill = document.getElementById('fill'), wrap = document.getElementById('wrap');
     var tall = Math.max(screen.height, screen.width), wide = Math.min(screen.height, screen.width);
     var want = window.innerHeight >= window.innerWidth ? tall : wide;
     var short = Math.round(want - window.innerHeight);
     var ok = short >= 0 && short <= 140;                 // anything else is not a clock strip: leave the page alone
-    if (!ok) short = 0;
     de.classList.toggle('ios', ok);
     de.style.minHeight = document.body.style.minHeight = ok ? want + 'px' : '';
-    de.style.setProperty('--short', short + 'px');
-    fill.style.top = window.innerHeight + 'px'; fill.style.height = short + 'px';
+    // Where does the app really end? With the page as tall as the phone, some iPhones draw it right to the bottom of
+    // the screen (nothing left over: no fill, and the usual gap for the home bar), others stop at the short height.
+    var end = wrap.getBoundingClientRect().bottom, gap = ok ? Math.round(want - end) : 0;
+    if (!(gap > 0 && gap <= 140)) gap = 0;
+    de.style.setProperty('--short', gap + 'px');
+    fill.style.top = (end + (window.pageYOffset || 0)) + 'px'; fill.style.height = gap + 'px';
   }
   fit();
   window.addEventListener('resize', fit);
+  window.addEventListener('pageshow', fit);
   window.addEventListener('orientationchange', function () { setTimeout(fit, 350); });
+  setTimeout(fit, 600);   // iOS can report its sizes a moment late
+
+  // After the keyboard closes, iOS can leave the app sitting too high with an empty band under the tab bar.
+  // Put the page back at the top and make the app lay itself out again (its height changes by 1px for a moment).
+  if (window.visualViewport) {
+    var lastVH = window.visualViewport.height;
+    window.visualViewport.addEventListener('resize', function () {
+      var h = window.visualViewport.height, grew = h > lastVH + 80;
+      lastVH = h;
+      if (!grew || window.navigator.standalone !== true) return;
+      setTimeout(function () {
+        if (window.visualViewport.height < h - 1) return;   // the keyboard is up again: leave it alone
+        if (window.pageYOffset) window.scrollTo(0, 0);
+        f.style.height = 'calc(100% - 1px)';
+        setTimeout(function () { f.style.height = ''; fit(); }, 60);
+      }, 250);
+    });
+  }
 </script>
 </body>
 </html>
