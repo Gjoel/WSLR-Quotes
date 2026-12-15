@@ -2964,6 +2964,18 @@ function renderWhoAmI(){
   if(btn) btn.onclick = changeMyPassword;
   const ac = document.getElementById("adminCard");
   if(ac && staffKey() && staffIsAdmin()){ ac.hidden = false; setupAdminCard(); }
+  /* 16 Dec 2026 (Joel couldn't see the card): an admin signed in before StaffLogin.gs 2.0 has no
+     admin pass, so the card stayed hidden with no word why. Show it with a sign in again button. */
+  else if(ac && staffKey() && settingsOwners().some(n => String(n).toLowerCase() === user.toLowerCase())){
+    ac.hidden = false;
+    const box = document.getElementById("adminUsers");
+    if(box && !document.getElementById("adminReSign")){
+      box.innerHTML = '<p class="hint">To add staff or set their passwords, please sign in again once. This computer was signed in before staff management was switched on.</p>' +
+        '<button type="button" class="btn primary" id="adminReSign">Sign in again</button>';
+      document.getElementById("adminReSign").onclick = signOut;
+    }
+    ac.querySelectorAll(".actions, #adminLog").forEach(el => el.hidden = true);
+  }
 }
 /* ---------- Manage staff (Joel and Alan; StaffLogin.gs 2.0, 3 Nov 2026) ---------- */
 let ADMIN_USERS = [], ADMIN_LOG = [], ADMIN_SETPW = "";
