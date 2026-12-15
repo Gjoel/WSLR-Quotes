@@ -7,12 +7,13 @@
 <meta name="theme-color" content="#0b6e8a">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.1 (15 Dec 2026), for Maintenance View 1.15.
+  WSLR report page 1.2 (15 Dec 2026), for Maintenance View 1.15.
+  1.2 (Joel): no "How urgent?" on the staff form (the app files staff reports as This week) and no example in the name box.
   1.1: a cabin's code opens /fix/12-k7p (12 = Cabin 12, site-340 = Site 340, camp-kitchen = a place, then a 3-character
   code); the 1.0 links (?u=Cabin 45&k=code) still work. On gjoel.github.io the page with nothing after it is the staff
   form, no key needed (the app can shut that with Script Property STAFF_OPEN = no).
   A guest scans the QR code in their cabin (?u=Cabin 45&k=code): one box, "what needs fixing", a photo if they like,
-  and a tick if they want to hear back. Staff open the staff link (?s=key): name, where, what, how urgent, photo.
+  and a tick if they want to hear back. Staff open the staff link (?s=key): name, where, what, photo.
   Either way it ADDS one repair to the maintenance app and shows "got it". It reads nothing back.
   It lives on GitHub Pages beside the maintenance launcher (WSLR-Quotes repo, folder fix) and posts to the
   Maintenance View Apps Script (API below, action "report"). No PIN, no login, nothing to install.
@@ -170,11 +171,11 @@ function render() {
   var h = '<div class="card">';
   if (M.staff) {
     var recent = recentPlaces();
-    h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words" placeholder="e.g. Deb" value="' + esc(get('wslrFix.me')) + '">'
+    h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(get('wslrFix.me')) + '">'
       + '<label class="f" for="where">Where?</label><input type="text" id="where" autocomplete="off" placeholder="Cabin or site number, or pick a place" value="' + esc(S.where) + '">'
       + '<div class="chips" id="places">' + recent.concat(PLACES.filter(function (p) { return recent.indexOf(p) < 0; })).map(function (p) { return '<button type="button"' + (p === S.where ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>'
       + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. Tap dripping in the bathroom">' + esc(S.what) + '</textarea>'
-      + '<label class="f">How urgent?</label><div class="seg" id="urg">' + URGENCY.map(function (u) { return '<button type="button"' + (u === S.urgency ? ' class="on"' : '') + '>' + u + '</button>'; }).join('') + '</div>';
+      ;
   } else {
     h += '<div class="place">' + esc(M.u) + '</div><p class="lead">Tell us what is wrong and our maintenance team will see it straight away.</p>'
       + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. The bathroom tap is dripping">' + esc(S.what) + '</textarea>';
@@ -234,7 +235,7 @@ function send() {
   var what = S.what.trim(), body = Object.assign({ action: 'report', what: what }, who());
   var fail = function (msg) { S.busy = false; S.err = msg; render(); };
   if (M.staff) {
-    body.who = $('me').value.trim(); body.where = S.where.trim(); body.urgency = S.urgency;
+    body.who = $('me').value.trim(); body.where = S.where.trim();
     put('wslrFix.me', body.who);
     if (!body.who) return fail('Type your name first.');
     if (!body.where) return fail('Say where it is: a cabin or site number, or a place.');
