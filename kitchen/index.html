@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+  WSLR Kitchen Planner - short link (Joel, 15 Dec 2026).
+  One easy address for the kitchen planner (gjoel.github.io/WSLR-Quotes/kitchen/) that always opens the CURRENT planner
+  (the plain /exec address, never the old page's ?view=sheets / ?classic=1 / ?plan=).
+  Joel did not want the planner found by accident, so the planner's address is NOT in this file in plain text: it is
+  encrypted (AES-GCM, key from the passcode by PBKDF2-SHA-256, 250,000 rounds). The passcode is asked once per device
+  and remembered on that device ("Forget this device" clears it). Search engines are told not to list the page.
+  To change the passcode or the planner address: re-run enc.mjs (kept with the passcode, in the private OneDrive folder
+  API Tools\Kitchen planner link) and replace BLOB below.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>WSLR Kitchen</title>
+<meta name="theme-color" content="#0068B0">
+<link rel="icon" type="image/png" href="../maint/favicon-64.png">
+<link rel="apple-touch-icon" href="../maint/icon-180.png">
+<style>
+  html, body { margin:0; min-height:100%; background:#f5f8fb; color:#192A60; font:16px/1.5 -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif; }
+  .card { max-width:380px; margin:12vh auto 0; background:#fff; border-radius:14px; padding:26px 24px; box-shadow:0 1px 4px rgba(25,42,96,.1); }
+  h1 { font-size:21px; margin:0 0 4px; }
+  p { margin:0 0 14px; color:#4a5a80; }
+  input { width:100%; box-sizing:border-box; font:inherit; padding:11px 12px; border:1px solid #c6d2e3; border-radius:9px; }
+  input:focus { outline:2px solid #0068B0; border-color:#0068B0; }
+  label.rm { display:flex; gap:8px; align-items:center; margin:12px 0 0; font-size:14px; color:#4a5a80; }
+  label.rm input { width:auto; }
+  button { width:100%; margin-top:16px; font:inherit; font-weight:600; background:#0068B0; color:#fff; border:0; border-radius:9px; padding:11px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .err { color:#b42318; font-size:14px; min-height:20px; margin-top:10px; }
+  .small { font-size:13px; text-align:center; margin-top:18px; }
+  .small a { color:#4a5a80; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Kitchen Planner</h1>
+  <div id="ask" class="hide">
+    <p>Type the kitchen passcode. You only need to do this once on this device.</p>
+    <form id="f" autocomplete="off">
+      <input id="pc" type="password" placeholder="Passcode" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Passcode">
+      <label class="rm"><input id="keep" type="checkbox" checked> Remember on this device</label>
+      <button id="go" type="submit">Open the planner</button>
+      <div id="err" class="err" role="alert"></div>
+    </form>
+  </div>
+  <div id="opening" class="hide"><p>Opening the kitchen planner&hellip;</p></div>
+  <div class="small"><a href="#" id="forget">Forget this device</a></div>
+</div>
+<script>
+var BLOB = {"s":"KSwrcH4C2uQRHFvcOGePpA==","i":"qCY8I3RmDlIFJPnh","d":"/pkGW8dWW3hM5GfTBYjjCmzKbV8G6eR2D/2WhoaTRYiio0KmRxn1tmODnFJOpIsQw2GbDSpH7Tj/SL+STDJf4/5N+vu4Ar4Wnlgv9biHwi6UMvqDOZbH2fazhxeRKHXQ80n14GbclTSOfSy3/w5vY9Gwou3zSRfUqmECK/Kq/EH+7g=="};
+var KEY = 'wslr-kitchen-pc';
+function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+async function unlock(pass) {
+  var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pass).trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(BLOB.s), iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  var out = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(BLOB.i) }, key, b64(BLOB.d));
+  return new TextDecoder().decode(out);
+}
+function show(id) { ['ask', 'opening'].forEach(function (x) { document.getElementById(x).classList.toggle('hide', x !== id); }); }
+function store() { try { return localStorage; } catch (e) { return null; } }
+async function openPlanner(pass, keep) {
+  var url = await unlock(pass);   // throws on a wrong passcode
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('bad');
+  var s = store(); if (s) { if (keep) s.setItem(KEY, pass); else s.removeItem(KEY); }
+  show('opening');
+  location.replace(url);
+}
+document.getElementById('f').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var btn = document.getElementById('go'), err = document.getElementById('err');
+  btn.disabled = true; err.textContent = '';
+  try { await openPlanner(document.getElementById('pc').value, document.getElementById('keep').checked); }
+  catch (x) { err.textContent = 'That passcode is not right. Try again.'; btn.disabled = false; }
+});
+document.getElementById('forget').addEventListener('click', function (e) {
+  e.preventDefault(); var s = store(); if (s) s.removeItem(KEY);
+  show('ask'); document.getElementById('err').textContent = 'Forgotten on this device.';
+});
+(async function () {
+  var s = store(), saved = s && s.getItem(KEY);
+  if (saved) { try { await openPlanner(saved, true); return; } catch (x) { s.removeItem(KEY); } }
+  show('ask'); document.getElementById('pc').focus();
+})();
+</script>
+</body>
+</html>
