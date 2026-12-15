@@ -7,7 +7,10 @@
 <meta name="theme-color" content="#0b6e8a">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.0 (14 Dec 2026), for Maintenance View 1.14.
+  WSLR report page 1.1 (15 Dec 2026), for Maintenance View 1.15.
+  1.1: a cabin's code opens /fix/12-k7p (12 = Cabin 12, site-340 = Site 340, camp-kitchen = a place, then a 3-character
+  code); the 1.0 links (?u=Cabin 45&k=code) still work. On gjoel.github.io the page with nothing after it is the staff
+  form, no key needed (the app can shut that with Script Property STAFF_OPEN = no).
   A guest scans the QR code in their cabin (?u=Cabin 45&k=code): one box, "what needs fixing", a photo if they like,
   and a tick if they want to hear back. Staff open the staff link (?s=key): name, where, what, how urgent, photo.
   Either way it ADDS one repair to the maintenance app and shows "got it". It reads nothing back.
@@ -83,7 +86,21 @@ var URGENCY = ['Today', 'This week', 'When possible'];
 var qs = new URLSearchParams(location.search);
 // on a test server only, the page can be pointed at a test copy of the app
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && qs.get('api')) API = qs.get('api');
-var M = { staff: !!qs.get('s'), s: qs.get('s') || '', u: String(qs.get('u') || '').replace(/\s+/g, ' ').trim().slice(0, 40), k: qs.get('k') || '' };
+var M = { staff: !!qs.get('s'), s: qs.get('s') || '', u: String(qs.get('u') || '').replace(/\s+/g, ' ').trim().slice(0, 40), k: qs.get('k') || '', p: '', open: false };
+// 1.1: the short link, /fix/12-k7p (the place, then its code). The place is read here only to show it; the app checks it.
+var SLUG = (location.pathname.match(/\/fix\/([A-Za-z0-9-]{5,44})\/?$/) || [])[1] || '';
+if (!M.staff && !M.u && SLUG) {
+  var sm = SLUG.toLowerCase().match(/^([a-z0-9-]{1,40})-([a-z0-9]{3})$/);
+  if (sm) {
+    M.p = sm[0];
+    var t = sm[1];
+    M.u = /^[a-z]?\d+[a-z]?$/.test(t) ? 'Cabin ' + t.toUpperCase() : /^site-[a-z]?\d+[a-z]?$/.test(t) ? 'Site ' + t.slice(5).toUpperCase()
+      : (function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })(t.replace(/-+/g, ' ').trim());
+  }
+}
+// 1.1: on the staff address (GitHub Pages) the page with nothing after it is the staff form, with no key
+var STAFF_HOST = location.hostname === 'gjoel.github.io' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!qs.get('staff'));
+if (!M.staff && !M.u && STAFF_HOST) { M.staff = true; M.open = true; }
 var S = { view: 'form', what: '', where: '', urgency: 'This week', reply: false, photo: null, err: '', busy: false, ref: '', nonce: '' };
 
 function $(id) { return document.getElementById(id); }
@@ -107,7 +124,7 @@ function post(body, cb) {
     .then(function (d) { if (!over) { over = true; clearTimeout(timer); cb(null, d || {}); } })
     .catch(function () { if (!over) { over = true; clearTimeout(timer); cb('net'); } });
 }
-function who() { return M.staff ? { s: M.s } : { u: M.u, k: M.k }; }
+function who() { return M.open ? { staff: true } : M.staff ? { s: M.s } : M.p ? { p: M.p } : { u: M.u, k: M.k }; }
 
 // photos are shrunk on the phone before they are sent: a 1600 px copy to keep and a small one for the list
 function readPhoto(file, cb) {
@@ -133,10 +150,10 @@ function render() {
   var m = $('main');
   $('sub').textContent = M.staff ? 'Staff report' : 'Surf Leisure Resort';
   $('title').firstChild.nodeValue = M.staff ? 'Report a repair' : 'Something need fixing?';
-  if (!M.staff && (!M.u || !M.k)) S.view = 'nocode';
+  if (!M.staff && !M.p && (!M.u || !M.k)) S.view = 'nocode';
   if (S.view === 'nocode' || S.view === 'dead') {
     m.innerHTML = '<div class="card done"><h2>' + (S.view === 'dead' ? 'This code is not working' : 'Scan the code in your cabin') + '</h2>'
-      + '<p>' + (S.view === 'dead' ? (M.staff ? 'This staff link is no longer in use. Ask the office for the new one.' : 'Sorry, this code is not recognised.') : 'To tell us about something that needs fixing, scan the QR code inside your cabin.') + '</p>'
+      + '<p>' + (S.view === 'dead' ? (M.staff ? esc(S.err || 'This staff link is no longer in use. Ask the office for the new one.') : 'Sorry, this code is not recognised.') : 'To tell us about something that needs fixing, scan the QR code inside your cabin.') + '</p>'
       + '<p style="margin-top:12px">' + (S.view === 'dead' ? 'Please' : 'Or') + ' call reception on <a href="tel:' + RECEPTION_TEL + '" style="color:var(--brand);font-weight:700;text-decoration:none">' + RECEPTION + '</a>.</p></div>';
     return;
   }
@@ -243,8 +260,9 @@ function send() {
 // start: bring back anything typed before a reload, then ask the app whether this code is still good
 try { var d0 = JSON.parse(sessionStorage.getItem(draftKey()) || 'null'); if (d0) { S.what = d0.what || ''; S.where = d0.where || ''; } } catch (e) { /* ignore */ }
 render();
-if (M.staff || (M.u && M.k)) post(Object.assign({ action: 'report', check: true }, who()), function (e, d) {
+if (M.staff || M.p || (M.u && M.k)) post(Object.assign({ action: 'report', check: true }, who()), function (e, d) {
   if (!e && d && d.ok === false && d.code === 'code') { keep(); S.view = 'dead'; S.err = d.error; render(); }
+  else if (!e && d && d.ok && d.data && d.data.place && M.p && d.data.place !== M.u) { keep(); M.u = d.data.place; render(); }   // the app's name for the place
 });
 </script>
 </body>
