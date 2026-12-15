@@ -9,6 +9,7 @@
 <!--
   WSLR report page 1.3 (15 Dec 2026), for Maintenance View 1.15.
   1.3 (Joel): no "Let me know when it is fixed" tick on the guest form.
+  1.4 (Joel 16 Dec 2026): no "Something dangerous? Tell the office" line on the staff form (reception is the office).
   1.2 (Joel): no "How urgent?" on the staff form (the app files staff reports as This week) and no example in the name box.
   1.1: a cabin's code opens /fix/12-k7p (12 = Cabin 12, site-340 = Site 340, camp-kitchen = a place, then a 3-character
   code); the 1.0 links (?u=Cabin 45&k=code) still work. On gjoel.github.io the page with nothing after it is the staff
@@ -188,7 +189,8 @@ function render() {
   m.innerHTML = h;
   wire();
 }
-function urgentHtml() { return '<p class="urgent">' + (M.staff ? 'Something dangerous? Tell the office straight away.' : 'Urgent or unsafe? Please call reception on <a href="tel:' + RECEPTION_TEL + '">' + RECEPTION + '</a>') + '</p>'; }
+function urgentHtml() { if (M.staff) return '';   // 1.4: staff (reception) are the office, so no "tell the office" line
+  return '<p class="urgent">' + ('Urgent or unsafe? Please call reception on <a href="tel:' + RECEPTION_TEL + '">' + RECEPTION + '</a>') + '</p>'; }
 function photoHtml() {
   return S.photo ? '<div class="got"><img alt="Your photo" src="' + esc(S.photo.thumb) + '"><span>Photo added</span><button type="button" id="nophoto">Remove</button></div>'
     : '<button type="button" class="add" id="addphoto">' + ICON.cam + (M.staff ? 'Add a photo' : 'Add a photo (optional)') + '</button>';
