@@ -7,7 +7,9 @@
 <meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.6 (16 Dec 2026), for Maintenance View 1.17.
+  WSLR report page 1.8 (16 Dec 2026), for Maintenance View 1.18.
+  1.8: the name box is never emptied by a blank (the last name used stays), words typed on a repair stay when its
+  answer arrives, a note carries a number so a slow first try is not saved twice, and a slow list does not replace a newer one.
   1.7 (Joel 16 Dec 2026): a photo on a repair's notes opens full size (click it); other files open in a new tab.
   Phones: the tabs are a bar along the bottom, each repair in a list is a small card (place and status, what,
   then ref, time and name), the filters scroll sideways in one line, and boxes are 16px so iPhones do not zoom in.
@@ -254,6 +256,9 @@ function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private browsing: nothing is remembered */ } }
+// 1.8: the last name used on this phone or computer (the maintenance app's launcher, on the same site, keeps it too)
+function me() { return get('wslrFix.me') || get('wslrMaintView.me'); }
+function setMe(v) { v = String(v || '').trim().slice(0, 40); if (v) put('wslrFix.me', v); }
 function draftKey() { return 'wslrFix.draft.' + (M.staff ? 'staff' : M.u); }
 function newNonce() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
 
@@ -320,7 +325,7 @@ function render() {
   var h = '<div class="card">';
   if (M.staff) {
     var recent = recentPlaces();
-    h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(get('wslrFix.me')) + '">'
+    h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(me()) + '">'
       + '<label class="f" for="where">Where?</label><input type="text" id="where" autocomplete="off" placeholder="Cabin or site number, or pick a place" value="' + esc(S.where) + '">'
       + '<div class="chips" id="places">' + recent.concat(PLACES.filter(function (p) { return recent.indexOf(p) < 0; })).map(function (p) { return '<button type="button"' + (p === S.where ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>'
       + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. Tap dripping in the bathroom">' + esc(S.what) + '</textarea>'
@@ -353,7 +358,7 @@ function wire() {
   var w = $('what'); w.oninput = keep;
   if ($('where')) $('where').oninput = function () { keep(); markPlace(); };
   if ($('reply')) $('reply').onchange = keep;
-  if ($('me')) $('me').onchange = function () { put('wslrFix.me', this.value.trim()); };
+  if ($('me')) $('me').onchange = function () { setMe(this.value); };
   Array.prototype.forEach.call(document.querySelectorAll('#places button'), function (b) {
     b.onclick = function () { $('where').value = b.textContent; keep(); markPlace(); $('what').focus(); };
   });
@@ -385,7 +390,7 @@ function send() {
   var fail = function (msg) { S.busy = false; S.err = msg; render(); };
   if (M.staff) {
     body.who = $('me').value.trim(); body.where = S.where.trim();
-    put('wslrFix.me', body.who);
+    setMe(body.who);
     if (!body.who) return fail('Type your name first.');
     if (!body.where) return fail('Say where it is: a cabin or site number, or a place.');
   }
@@ -479,7 +484,7 @@ function mineKeys() { try { var a = JSON.parse(get('wslrFix.mine') || '[]'); ret
 function addMine(id, k) { var a = mineKeys().filter(function (x) { return x.id !== id; }); a.unshift({ id: id, k: k }); put('wslrFix.mine', JSON.stringify(a.slice(0, 300))); }
 function keyOf(id) { var x = mineKeys().filter(function (y) { return y.id === id; })[0]; return x ? x.k : ''; }
 function pin() { return get('wslrFix.pin'); }
-function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); } catch (e) { /* ignore */ } H.all = null; }
+function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); localStorage.removeItem('wslrFix.pass'); } catch (e) { /* ignore */ } H.all = null; }
 function tabsHtml() {
   var t = $('tabs'), n = mineKeys().length + OUT.length;
   t.hidden = false;
@@ -493,19 +498,21 @@ function tabsHtml() {
 function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function (e, d) { cb(e ? (e === 'slow' ? 'That is taking a long time. Try again.' : 'Could not reach the maintenance list. Check the internet and try again.') : null, d || {}); }); }
 // fetch the list for the tab that is open
 function load() {
+  var my = H.seq = (H.seq || 0) + 1;   // 1.8: only the newest question's answer is used
   if (H.tab === 'mine') {
     var items = mineKeys();
     if (!items.length) { H.mine = { repairs: [] }; return render(); }
     H.busy = true; render();
-    desk({ op: 'mine', items: items }, function (e, d) { H.busy = false; if (e || !d.ok) { H.err = e || d.error; } else { H.err = ''; H.mine = d.data; } render(); });
+    desk({ op: 'mine', items: items }, function (e, d) { if (my !== H.seq) return; H.busy = false; if (e || !d.ok) { H.err = e || d.error; } else { H.err = ''; H.mine = d.data; } render(); });
   } else if (H.tab === 'all') {
     if (!pin()) return render();
     H.busy = true; render();
-    desk({ op: 'all', pin: pin() }, function (e, d) {
+    desk({ op: 'all', pin: pin(), pass: get('wslrFix.pass') }, function (e, d) {
+      if (my !== H.seq) return;
       H.busy = false;
       if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.err = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; }
       else if (e || !d.ok) H.err = e || d.error;
-      else { H.err = ''; H.all = d.data; }
+      else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); }
       render();
     });
   }
@@ -584,7 +591,7 @@ function listHtml(list) {
   if ($('more')) $('more').onclick = function () { H.limit += 200; listHtml(list); };
 }
 // one repair: on "Sent from this computer" by its key, on "All repairs" by the PIN
-function auth(id) { return H.tab === 'all' && pin() ? { pin: pin() } : { k: keyOf(id) }; }
+function auth(id) { return H.tab === 'all' && pin() ? { pin: pin(), pass: get('wslrFix.pass') } : { k: keyOf(id) }; }
 function openOne(id) {
   var data = H.tab === 'mine' ? H.mine : H.all, r = data && data.repairs.filter(function (x) { return x.id === id; })[0];
   H.one = { repair: r, notes: null }; H.oneErr = ''; H.oneOk = ''; H.notePhoto = null; render(); window.scrollTo(0, 0);
@@ -594,15 +601,24 @@ function openOne(id) {
     render();
   });
 }
+// 1.8: what is typed on a repair and not saved yet, kept when the page is drawn again (its answer, or a note, arriving)
+var TYPED = { id: '', v: {} }, ONE_BOXES = ['eWhere', 'eWhat', 'nText', 'wWhy'];
+function keepOne() {
+  var b = $('main').querySelector('[data-one]'), id = b ? b.getAttribute('data-one') : '';
+  if (!b) return;
+  TYPED = { id: id, v: {} };
+  ONE_BOXES.forEach(function (k) { var x = $(k); if (x && x.value !== x.defaultValue) TYPED.v[k] = x.value; });
+}
 function renderOne() {
-  var m = $('main'), o = H.one, r = o.repair, me = get('wslrFix.me'), open = r.state === 'new' || r.state === 'alloc';
-  var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button></div><div class="card one">'
+  keepOne();
+  var m = $('main'), o = H.one, r = o.repair, name = me(), open = r.state === 'new' || r.state === 'alloc';
+  var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button></div><div class="card one" data-one="' + esc(r.id) + '">'
     + '<div class="top"><h2>' + esc(r.where || '—') + '</h2>' + stHtml(r) + '<span class="meta" style="margin:0">' + esc(r.id) + '</span></div>'
     + '<p class="meta">Reported ' + when(r.reported) + ' by ' + esc(r.reportedBy) + (r.source ? ' (' + esc(r.source) + ')' : '')
     + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : '') + '</p>'
     + (H.oneOk ? '<div class="msg good" role="status">' + esc(H.oneOk) + '</div>' : '')
     + (H.oneErr ? '<div class="msg bad" role="alert">' + esc(H.oneErr) + '</div>' : '');
-  if (!me) h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words">';
+  if (!name) h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words">';
   h += '<div class="sec"><h3>The repair</h3>'
     + '<label class="f" for="eWhere">Where?</label><input type="text" id="eWhere" maxlength="80" value="' + esc(r.where) + '">'
     + '<label class="f" for="eWhat">What needs fixing?</label><textarea id="eWhat" maxlength="300" style="min-height:80px">' + esc(r.what) + '</textarea>'
@@ -621,9 +637,10 @@ function renderOne() {
     + '<div class="acts"><button class="send quiet" id="wGo"' + (H.busy ? ' disabled' : '') + '>Withdraw this repair</button></div></div>';
   else if (open) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
   m.innerHTML = h + '</div>';
+  if (TYPED.id === r.id) Object.keys(TYPED.v).forEach(function (k) { if ($(k)) $(k).value = TYPED.v[k]; });
   $('back').onclick = function () { H.one = null; render(); load(); };
-  if ($('me')) $('me').onchange = function () { put('wslrFix.me', this.value.trim()); };
-  var nameOf = function () { var v = $('me') ? $('me').value.trim() : get('wslrFix.me'); if (v) put('wslrFix.me', v); return v; };
+  if ($('me')) $('me').onchange = function () { setMe(this.value); };
+  var nameOf = function () { var v = $('me') ? $('me').value.trim() : me(); setMe(v); return v; };
   var change = function (body, okText) {
     var who = nameOf();
     if (!who) { H.oneErr = 'Type your name first.'; H.oneOk = ''; return render(); }
@@ -631,7 +648,8 @@ function renderOne() {
     desk(Object.assign(body, { id: r.id, who: who }, auth(r.id)), function (e, d) {
       H.busy = false;
       if (e || !d.ok) { H.oneErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role')) forgetPin(); }
-      else { H.one = d.data; H.oneOk = okText; H.notePhoto = null; H.mine = null; H.all = H.tab === 'all' ? H.all : null; patchList(d.data.repair); }
+      else { H.one = d.data; H.oneOk = okText; H.notePhoto = null; H.mine = null; H.all = H.tab === 'all' ? H.all : null; patchList(d.data.repair);
+        (body.op === 'edit' ? ['eWhere', 'eWhat'] : ['wWhy']).forEach(function (k) { if ($(k)) $(k).defaultValue = $(k).value; }); }   // saved: not "typed and not saved" any more
       render();
     });
   };
@@ -641,14 +659,14 @@ function renderOne() {
     if (!t && !ph) { H.oneErr = 'Write a note or add a photo.'; return render(); }
     if (!who) { H.oneErr = 'Type your name first.'; return render(); }
     var temp = { at: '', who: who, text: t, thumb: ph ? ph.thumb : '', file: ph ? 1 : 0, sending: true }, id = r.id;
-    (H.one.notes = H.one.notes || []).push(temp); H.notePhoto = null; H.oneErr = ''; H.oneOk = ''; render();
-    var body = Object.assign({ op: 'note', id: id, who: who, text: t }, ph ? { file: ph } : {}, auth(id)), tries = 0;
+    (H.one.notes = H.one.notes || []).push(temp); H.notePhoto = null; H.oneErr = ''; H.oneOk = ''; $('nText').value = ''; render();
+    var body = Object.assign({ op: 'note', id: id, who: who, text: t, n: newNonce() }, ph ? { file: ph } : {}, auth(id)), tries = 0;
     var go = function () {
       desk(body, function (e, d) {
         if (e && ++tries < 20) return setTimeout(go, 15000);   // no internet: keep trying
         var here = H.one && H.one.repair.id === id;
         if (e || !d.ok) {
-          if (here) { H.one.notes = H.one.notes.filter(function (n) { return n !== temp; }); H.oneErr = 'That note did not save: ' + (e || d.error); render(); if ($('nText')) $('nText').value = t; H.notePhoto = ph; }
+          if (here) { H.one.notes = H.one.notes.filter(function (n) { return n !== temp; }); H.oneErr = 'That note did not save: ' + (e || d.error); render(); if ($('nText') && !$('nText').value) { $('nText').value = t; if (ph && !H.notePhoto) { H.notePhoto = ph; $('nPhotoBox').innerHTML = notePhotoHtml(); wireNotePhoto(); } } }
           return;
         }
         if (here) { H.one = d.data; render(); }
@@ -672,7 +690,8 @@ function openFile(id, fileId) {
   var lay = document.createElement('div'); lay.className = 'lay';
   lay.innerHTML = '<div class="lay-in"><div class="lay-msg"><span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span>Opening the photo…</div></div>';
   document.body.appendChild(lay);
-  var shut = function () { lay.remove(); document.removeEventListener('keydown', esc1); };
+  var url = '';
+  var shut = function () { if (url) setTimeout(function () { URL.revokeObjectURL(url); }, 60000); lay.remove(); document.removeEventListener('keydown', esc1); };
   var esc1 = function (e) { if (e.key === 'Escape') shut(); };
   document.addEventListener('keydown', esc1);
   lay.onclick = function (e) { if (e.target === lay || e.target.closest('.lay-x')) shut(); };
@@ -681,7 +700,7 @@ function openFile(id, fileId) {
     if (e || !d.ok) { lay.querySelector('.lay-in').innerHTML = '<div class="lay-msg">' + esc(e || d.error || 'That photo did not open.') + '</div><button type="button" class="ghost lay-x">Close</button>'; return; }
     var bin = atob(d.data.data), u8 = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([u8], { type: d.data.mime || 'application/octet-stream' }));
+    url = URL.createObjectURL(new Blob([u8], { type: d.data.mime || 'application/octet-stream' }));
     if (!/^image\//.test(d.data.mime || '')) { shut(); window.open(url, '_blank'); return; }
     lay.querySelector('.lay-in').innerHTML = '<img alt="Photo" src="' + url + '"><div class="lay-bar"><a class="ghost" href="' + url + '" download="' + esc(d.data.name || 'photo.jpg') + '">Save a copy</a><button type="button" class="ghost lay-x">Close</button></div>';
   });

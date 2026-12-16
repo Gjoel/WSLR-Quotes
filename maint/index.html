@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <!--
-  WSLR Maintenance - home-screen launcher (23 Nov 2026; 1 Dec 2026: top band and bottom gap on iPhones).
+  WSLR Maintenance - home-screen launcher (23 Nov 2026; 1 Dec 2026: top band and bottom gap on iPhones; 16 Dec 2026: navy).
   Google does not let an Apps Script web app set its own home-screen icon, so staff add THIS page to their home
   screen instead: it carries the WSLR logo (iPhone apple-touch-icon, Android manifest) and opens the Maintenance
-  View app full screen inside it. Nothing here stores or sends anything; the staff PIN is asked by the app itself.
+  View app full screen inside it. The staff PIN is asked by the app itself and never comes here.
+
+  16 Dec 2026 (Joel): the app's header went navy in 1.16 but this page stayed teal, so the band under 1. below showed as
+  a teal smear over the navy. Everything here is now the header's navy (#1b2060); if the header ever changes, change
+  it here and in manifest.webmanifest too. Also, this page keeps the NAME last typed in the app (wslrMaintView.me): iPhones can
+  drop what the app keeps itself, because it is another site's page inside this one.
 
   Two iPhone habits this page works around (seen on Joel's phone, 1 Dec 2026):
-  1. iOS lays a soft band in the page's background colour (teal) over the top of the screen, behind the clock. Over a
-     light screen it shows as a blurred teal band, so every screen is teal at the top: this opening screen is teal,
-     and the app's header (and its PIN screen) are teal too.
+  1. iOS lays a soft band in the page's background colour over the top of the screen, behind the clock. Over a
+     light screen it shows as a blurred band, so every screen is the same flat navy at the top: this opening screen,
+     the app's header and its PIN screen.
   2. As a home-screen app the page is given a screen that is shorter than the phone by the height of the clock strip,
      leaving a dead strip at the bottom. fit() measures that and fills the strip with white, like the tab bar above
      it. The app itself is never made taller than the space iOS reports, so the tab bar can never be pushed off screen.
@@ -25,7 +30,7 @@
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WSLR Maintenance</title>
-<meta name="theme-color" content="#0b6e8a">
+<meta name="theme-color" content="#1b2060">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WSLR Maint">
@@ -34,9 +39,9 @@
 <link rel="icon" type="image/png" href="favicon-64.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  html, body { margin:0; height:100%; background:#0b6e8a; overflow:hidden; }
-  /* the strip behind the iPhone clock is teal like the app's header; the strip under the tab bar is white like the bar */
-  .wrap { position:fixed; inset:0; z-index:1; box-sizing:border-box; background:linear-gradient(#0b6e8a 0, #0b6e8a 50%, #fff 50%, #fff 100%);
+  html, body { margin:0; height:100%; background:#1b2060; overflow:hidden; }
+  /* the strip behind the iPhone clock is navy like the app's header; the strip under the tab bar is white like the bar */
+  .wrap { position:fixed; inset:0; z-index:1; box-sizing:border-box; background:linear-gradient(#1b2060 0, #1b2060 50%, #fff 50%, #fff 100%);
     padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
     /* when the app stops short of the bottom of the phone (--short, measured by fit), the home bar is below it: less padding, or none */
     padding-bottom:max(0px, calc(env(safe-area-inset-bottom) - var(--short, 0px))); }
@@ -45,7 +50,7 @@
   html.ios, html.ios body { height:auto; overflow:visible; overscroll-behavior:none; }
   .fill { display:none; position:absolute; left:0; right:0; z-index:0; background:#fff; }   /* behind the app, never over it */
   html.ios .fill { display:block; }
-  .splash { position:fixed; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b6e8a; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#d3e8ee; transition:opacity .3s; }
+  .splash { position:fixed; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#1b2060; font:15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#d5daf2; transition:opacity .3s; }
   .splash img { width:190px; height:auto; }
   .splash a { color:#fff; font-weight:600; text-decoration:none; margin-top:20px; font-size:13px; }
   .splash.gone { opacity:0; pointer-events:none; }
@@ -60,11 +65,27 @@
   <a id="direct" href="#">Not opening? Tap here</a>
 </div>
 <script>
-  var APP = 'https://script.google.com/macros/s/AKfycbySZ0Sfv2oPt-lR7lb_2hNlfMSz40IUEwWut8P4AZojIkJzUiscqfIudrFPs-I4cAce/exec';
+  var APP = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('app')) || 'https://script.google.com/macros/s/AKfycbySZ0Sfv2oPt-lR7lb_2hNlfMSz40IUEwWut8P4AZojIkJzUiscqfIudrFPs-I4cAce/exec';
   document.getElementById('direct').href = APP;
   var f = document.getElementById('app'), s = document.getElementById('splash');
   f.addEventListener('load', function () { setTimeout(function () { s.classList.add('gone'); }, 400); });
   f.src = APP;
+
+  // The name last used in the app, kept here for it (only the name). Answers only Google's script pages, and only
+  // when this page itself is the one opened.
+  var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  function okFrom(o) { return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o) || (LOCAL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)); }
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (window.top !== window || !d || !okFrom(ev.origin)) return;
+    try {
+      if (d.wslrMaint === 'name' && d.name) localStorage.setItem('wslrMaintView.me', String(d.name).slice(0, 40));
+      if (d.wslrMaint === 'name?') {
+        var n = localStorage.getItem('wslrMaintView.me') || localStorage.getItem('wslrFix.me') || '';
+        if (n && ev.source) ev.source.postMessage({ wslrMaint: 'nameIs', name: n }, ev.origin);
+      }
+    } catch (e) { /* private browsing: nothing is kept */ }
+  });
 
   // iPhone home-screen app: is the screen iOS gives us shorter than the phone? Then fill the strip left at the bottom.
   function fit() {
