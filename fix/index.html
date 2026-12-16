@@ -7,7 +7,12 @@
 <meta name="theme-color" content="#0b6e8a">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.3 (15 Dec 2026), for Maintenance View 1.15.
+  WSLR report page 1.5 (16 Dec 2026), for Maintenance View 1.17.
+  1.5 (Joel 16 Dec 2026): the staff page has a History. Tabs: Report a repair | Sent from this computer | All repairs.
+  Each staff report comes back with its own edit key; the page keeps the keys (localStorage wslrFix.mine), so "Sent
+  from this computer" needs no PIN and can change only those. "All repairs" asks for the reception PIN once and keeps it on
+  that computer (wslrFix.pin; "Forget the PIN" removes it). From either: change the wording or the place, add a note
+  or photo, or withdraw a repair nobody has been given yet. Allocating and fixing stay in the maintenance app.
   1.3 (Joel): no "Let me know when it is fixed" tick on the guest form.
   1.4 (Joel 16 Dec 2026): no "Something dangerous? Tell the office" line on the staff form (reception is the office).
   1.2 (Joel): no "How urgent?" on the staff form (the app files staff reports as This week) and no example in the name box.
@@ -71,11 +76,55 @@
   .done .ref { font-size:13px; color:var(--muted); margin-top:10px; }
   .spin { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:sp .8s linear infinite; vertical-align:-3px; margin-right:8px; }
   @keyframes sp { to { transform:rotate(360deg); } }
+  .tabs { background:#fff; border-bottom:1px solid var(--line); }
+  .tabs div { max-width:960px; margin:0 auto; display:flex; gap:4px; padding:0 10px; overflow-x:auto; }
+  .tabs button { border:0; background:none; padding:13px 14px 11px; font-weight:700; font-size:15px; color:var(--muted); border-bottom:3px solid transparent; white-space:nowrap; }
+  .tabs button.on { color:var(--brand); border-bottom-color:var(--brand); }
+  .tabs .n { display:inline-block; min-width:20px; padding:0 6px; border-radius:999px; background:var(--brand2); color:var(--brand); font-size:12px; margin-left:6px; }
+  main.wide { max-width:960px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .bar input[type=text] { flex:1 1 260px; width:auto; padding:10px 12px; font-size:16px; }
+  .bar .chips { margin:0; }
+  .bar .ghost, .ghost { border:1px solid var(--line); background:#fff; border-radius:10px; padding:9px 12px; font-weight:700; font-size:14px; color:#33414f; }
+  .rows { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .row { display:grid; grid-template-columns:64px 120px 1fr 170px 150px; gap:10px; align-items:center; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:#fff; padding:11px 14px; font-size:15px; }
+  .row:first-child { border-top:0; }
+  .row:hover { background:#f6fafc; }
+  .row.head { background:#f2f5f7; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); cursor:default; }
+  .row .id { color:var(--muted); font-size:13px; }
+  .row .wh { font-weight:700; }
+  .row .wt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .wt small, .row .rp small { color:var(--muted); }
+  .row .rp { font-size:13px; color:#33414f; }
+  .st { display:inline-block; border-radius:999px; padding:3px 10px; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .st.new { background:#fdecc8; color:#8a5300; }
+  .st.alloc { background:var(--brand2); color:var(--brand); }
+  .st.fixed { background:var(--goodbg); color:var(--good); }
+  .st.withdrawn { background:#eceff2; color:var(--muted); }
+  .empty { padding:28px 16px; text-align:center; color:var(--muted); }
+  .more { padding:12px; text-align:center; color:var(--muted); font-size:14px; }
+  .one h2 { margin:0; font-size:22px; }
+  .one .top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:4px; }
+  .one .meta { color:var(--muted); font-size:14px; margin:4px 0 0; }
+  .one .sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .one .sec h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); }
+  .one .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .one .acts .send { width:auto; margin:0; padding:11px 18px; font-size:16px; }
+  .note { display:flex; gap:12px; padding:9px 0; border-top:1px solid #eef2f6; font-size:15px; }
+  .note:first-child { border-top:0; }
+  .note .w { flex:0 0 150px; color:var(--muted); font-size:13px; }
+  .note .t { flex:1; white-space:pre-wrap; }
+  .note img { width:120px; height:90px; object-fit:cover; border-radius:8px; display:block; margin-top:6px; }
+  .msg.good { background:var(--goodbg); color:var(--good); }
+  .pinbox { max-width:380px; margin:20px auto; }
+  .pinbox input { letter-spacing:4px; font-size:20px; text-align:center; }
+  @media (max-width:760px) { .row { grid-template-columns:56px 1fr; } .row .wt, .row .stc, .row .rp { grid-column:2; } .row.head { display:none; } .note { flex-direction:column; gap:2px; } .note .w { flex:none; } }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration:2.4s; } }
 </style>
 </head>
 <body>
 <header><img alt="Surf Leisure Resort" src="data:image/png;base64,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"><h1 id="title">Something need fixing?<small id="sub">Surf Leisure Resort</small></h1></header>
+<nav class="tabs" id="tabs" hidden></nav>
 <main id="main"></main>
 <script>
 'use strict';
@@ -105,6 +154,8 @@ if (!M.staff && !M.u && SLUG) {
 var STAFF_HOST = location.hostname === 'gjoel.github.io' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!qs.get('staff'));
 if (!M.staff && !M.u && STAFF_HOST) { M.staff = true; M.open = true; }
 var S = { view: 'form', what: '', where: '', urgency: 'This week', reply: false, photo: null, err: '', busy: false, ref: '', nonce: '' };
+// 1.5: the History (staff page only)
+var H = { tab: 'form', mine: null, all: null, err: '', busy: false, q: '', show: { mine: 'all', all: 'open' }, one: null, oneAuth: '', oneErr: '', oneOk: '', notePhoto: null, limit: 200 };
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -151,6 +202,8 @@ function readPhoto(file, cb) {
 /* ---------------- the page ---------------- */
 function render() {
   var m = $('main');
+  if (M.staff && S.view !== 'dead') { tabsHtml(); if (H.tab !== 'form') { m.className = 'wide'; return renderDesk(); } }
+  m.className = '';
   $('sub').textContent = M.staff ? 'Staff report' : 'Surf Leisure Resort';
   $('title').firstChild.nodeValue = M.staff ? 'Report a repair' : 'Something need fixing?';
   if (!M.staff && !M.p && (!M.u || !M.k)) S.view = 'nocode';
@@ -254,10 +307,191 @@ function send() {
       var r = recentPlaces().filter(function (p) { return p !== body.where; }); r.unshift(body.where); put('wslrFix.places', JSON.stringify(r.slice(0, 4)));
     }
     S.ref = (d.data && d.data.id) || ''; S.replied = !!body.reply;
+    if (M.staff && d.data && d.data.k) { addMine(d.data.id, d.data.k); H.mine = null; }   // 1.5: for Sent from this computer
     S.busy = false; S.view = 'done'; S.what = ''; S.where = ''; S.photo = null; S.reply = false; S.urgency = 'This week'; S.nonce = '';
     try { sessionStorage.removeItem(draftKey()); } catch (e2) { /* ignore */ }
     render(); window.scrollTo(0, 0);
   });
+}
+
+/* ---------------- 1.5: the History (staff page only) ---------------- */
+function mineKeys() { try { var a = JSON.parse(get('wslrFix.mine') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function addMine(id, k) { var a = mineKeys().filter(function (x) { return x.id !== id; }); a.unshift({ id: id, k: k }); put('wslrFix.mine', JSON.stringify(a.slice(0, 300))); }
+function keyOf(id) { var x = mineKeys().filter(function (y) { return y.id === id; })[0]; return x ? x.k : ''; }
+function pin() { return get('wslrFix.pin'); }
+function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); } catch (e) { /* ignore */ } H.all = null; }
+function tabsHtml() {
+  var t = $('tabs'), n = mineKeys().length;
+  t.hidden = false;
+  t.innerHTML = '<div>' + [['form', 'Report a repair'], ['mine', 'Sent from this computer' + (n ? '<span class="n">' + n + '</span>' : '')], ['all', 'All repairs']]
+    .map(function (x) { return '<button type="button" data-tab="' + x[0] + '"' + (H.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+  Array.prototype.forEach.call(t.querySelectorAll('button'), function (b) {
+    b.onclick = function () { if (H.tab === 'form') keep(); H.tab = b.getAttribute('data-tab'); H.one = null; H.err = ''; H.q = ''; H.limit = 200; render(); window.scrollTo(0, 0); load(); };
+  });
+}
+function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function (e, d) { cb(e ? (e === 'slow' ? 'That is taking a long time. Try again.' : 'Could not reach the maintenance list. Check the internet and try again.') : null, d || {}); }); }
+// fetch the list for the tab that is open
+function load() {
+  if (H.tab === 'mine') {
+    var items = mineKeys();
+    if (!items.length) { H.mine = { repairs: [] }; return render(); }
+    H.busy = true; render();
+    desk({ op: 'mine', items: items }, function (e, d) { H.busy = false; if (e || !d.ok) { H.err = e || d.error; } else { H.err = ''; H.mine = d.data; } render(); });
+  } else if (H.tab === 'all') {
+    if (!pin()) return render();
+    H.busy = true; render();
+    desk({ op: 'all', pin: pin() }, function (e, d) {
+      H.busy = false;
+      if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.err = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; }
+      else if (e || !d.ok) H.err = e || d.error;
+      else { H.err = ''; H.all = d.data; }
+      render();
+    });
+  }
+}
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function when(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);
+  if (!m) return esc(s);
+  var t = '';
+  if (m[4]) { var h = Number(m[4]); t = ' ' + (h % 12 || 12) + ':' + m[5] + (h < 12 ? 'am' : 'pm'); }
+  var y = new Date().getFullYear() === Number(m[1]) ? '' : ' ' + m[1];
+  return Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + y + t;
+}
+function stHtml(r) {
+  var t = r.state === 'new' ? 'New' : r.state === 'alloc' ? (r.allocKind === 'contractor' ? 'Contractor: ' : 'With ') + r.allocated
+    : r.state === 'fixed' ? 'Fixed ' + when(String(r.fixed).slice(0, 10)) : 'Withdrawn';
+  return '<span class="st ' + r.state + '" title="' + esc(t) + '">' + esc(t) + '</span>';
+}
+var SHOW = [['open', 'Not fixed yet'], ['new', 'New'], ['alloc', 'Allocated'], ['fixed', 'Fixed'], ['withdrawn', 'Withdrawn'], ['all', 'Everything']];
+function shown(list) {
+  var f = H.show[H.tab], q = H.q.trim().toLowerCase();
+  return list.filter(function (r) {
+    if (f === 'open' ? !(r.state === 'new' || r.state === 'alloc') : f !== 'all' && r.state !== f) return false;
+    if (!q) return true;
+    var hay = [r.id, r.where, r.what, r.reportedBy, r.allocated, r.done].join(' ').toLowerCase();
+    return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0 || (/^\d+$/.test(w) && String(r.where).replace(/\b0+(?=\d)/g, '').toLowerCase().split(/[^a-z0-9]+/).indexOf(w.replace(/^0+(?=\d)/, '')) >= 0); });
+  });
+}
+function renderDesk() {
+  var m = $('main');
+  if (H.one) return renderOne();
+  if (H.tab === 'all' && !pin()) {
+    m.innerHTML = '<div class="card pinbox"><label class="f" for="pin">Reception PIN</label><input type="password" id="pin" inputmode="numeric" autocomplete="off">'
+      + '<p class="lead" style="margin-top:8px;font-size:14px">Typed once. This computer remembers it until you press Forget the PIN.</p>'
+      + (H.err ? '<div class="msg bad" role="alert">' + esc(H.err) + '</div>' : '')
+      + '<button class="send" id="pinGo">Open all repairs</button></div>';
+    var go = function () { var v = $('pin').value.trim(); if (!v) return; put('wslrFix.pin', v); H.err = ''; load(); };
+    $('pinGo').onclick = go; $('pin').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('pin').focus();
+    return;
+  }
+  var data = H.tab === 'mine' ? H.mine : H.all, list = data ? data.repairs : null;
+  var h = '<div class="bar"><input type="text" id="q" placeholder="Search: cabin, words, name or R number" value="' + esc(H.q) + '">'
+    + '<button type="button" class="ghost" id="reload">Refresh</button>'
+    + (H.tab === 'all' ? '<button type="button" class="ghost" id="forget">Forget the PIN</button>' : '') + '</div>'
+    + '<div class="bar"><div class="chips" id="show">' + SHOW.map(function (x) { return '<button type="button" data-show="' + x[0] + '"' + (H.show[H.tab] === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>'
+    + (H.err ? '<div class="msg bad" role="alert" style="margin:0 0 10px">' + esc(H.err) + '</div>' : '')
+    + '<div id="list"></div>';
+  m.innerHTML = h;
+  $('q').oninput = function () { H.q = this.value; H.limit = 200; listHtml(list); };
+  $('reload').onclick = load;
+  if ($('forget')) $('forget').onclick = function () { forgetPin(); H.err = ''; render(); };
+  Array.prototype.forEach.call(document.querySelectorAll('#show button'), function (b) {
+    b.onclick = function () { H.show[H.tab] = b.getAttribute('data-show'); H.limit = 200; render(); };
+  });
+  listHtml(list);
+}
+function listHtml(list) {
+  var box = $('list');
+  if (!list) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.busy ? 'Loading…' : '') + '</div></div>'; return; }
+  if (H.tab === 'mine' && !mineKeys().length) { box.innerHTML = '<div class="rows"><div class="empty">Nothing has been sent from this computer yet. Repairs sent from the Report a repair tab will show here.</div></div>'; return; }
+  var rows = shown(list);
+  if (!rows.length) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.q.trim() ? 'Nothing matches that search.' : 'None here.') + '</div></div>'; return; }
+  box.innerHTML = '<div class="rows"><div class="row head"><span>Ref</span><span>Where</span><span>What</span><span>Status</span><span>Reported</span></div>'
+    + rows.slice(0, H.limit).map(function (r) {
+      return '<button type="button" class="row" data-id="' + esc(r.id) + '"><span class="id">' + esc(r.id) + '</span><span class="wh">' + esc(r.where || '—') + '</span>'
+        + '<span class="wt">' + esc(r.what) + (r.notes > 1 ? ' <small>· ' + r.notes + ' notes</small>' : '') + '</span><span class="stc">' + stHtml(r) + '</span>'
+        + '<span class="rp">' + when(r.reported) + '<br><small>' + esc(r.reportedBy) + '</small></span></button>';
+    }).join('')
+    + (rows.length > H.limit ? '<div class="more">Showing ' + H.limit + ' of ' + rows.length + '. <button type="button" class="ghost" id="more">Show more</button></div>' : '') + '</div>';
+  Array.prototype.forEach.call(box.querySelectorAll('.row[data-id]'), function (b) { b.onclick = function () { openOne(b.getAttribute('data-id')); }; });
+  if ($('more')) $('more').onclick = function () { H.limit += 200; listHtml(list); };
+}
+// one repair: on "Sent from this computer" by its key, on "All repairs" by the PIN
+function auth(id) { return H.tab === 'all' && pin() ? { pin: pin() } : { k: keyOf(id) }; }
+function openOne(id) {
+  var data = H.tab === 'mine' ? H.mine : H.all, r = data && data.repairs.filter(function (x) { return x.id === id; })[0];
+  H.one = { repair: r, notes: null }; H.oneErr = ''; H.oneOk = ''; H.notePhoto = null; render(); window.scrollTo(0, 0);
+  desk(Object.assign({ op: 'one', id: id }, auth(id)), function (e, d) {
+    if (!H.one || H.one.repair.id !== id) return;
+    if (e || !d.ok) { H.oneErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role')) forgetPin(); } else H.one = d.data;
+    render();
+  });
+}
+function renderOne() {
+  var m = $('main'), o = H.one, r = o.repair, me = get('wslrFix.me'), open = r.state === 'new' || r.state === 'alloc';
+  var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button></div><div class="card one">'
+    + '<div class="top"><h2>' + esc(r.where || '—') + '</h2>' + stHtml(r) + '<span class="meta" style="margin:0">' + esc(r.id) + '</span></div>'
+    + '<p class="meta">Reported ' + when(r.reported) + ' by ' + esc(r.reportedBy) + (r.source ? ' (' + esc(r.source) + ')' : '')
+    + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : '') + '</p>'
+    + (H.oneOk ? '<div class="msg good" role="status">' + esc(H.oneOk) + '</div>' : '')
+    + (H.oneErr ? '<div class="msg bad" role="alert">' + esc(H.oneErr) + '</div>' : '');
+  if (!me) h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words">';
+  h += '<div class="sec"><h3>The repair</h3>'
+    + '<label class="f" for="eWhere">Where?</label><input type="text" id="eWhere" maxlength="80" value="' + esc(r.where) + '">'
+    + '<label class="f" for="eWhat">What needs fixing?</label><textarea id="eWhat" maxlength="300" style="min-height:80px">' + esc(r.what) + '</textarea>'
+    + '<div class="acts"><button class="send" id="eSave"' + (H.busy ? ' disabled' : '') + '>Save changes</button></div></div>';
+  h += '<div class="sec"><h3>Notes</h3>' + (o.notes ? (o.notes.length ? o.notes.map(function (n) {
+    return '<div class="note"><div class="w">' + when(n.at) + '<br>' + esc(n.who) + '</div><div class="t">' + esc(n.text || (n.file ? 'Photo' : '')) + (n.thumb ? '<img alt="Photo" src="' + esc(n.thumb) + '">' : '') + '</div></div>';
+  }).join('') : '<p class="meta">No notes yet.</p>') : '<p class="meta">Loading…</p>')
+    + '<label class="f" for="nText">Add a note</label><textarea id="nText" maxlength="2000" style="min-height:70px" placeholder="e.g. Guest says it only happens at night"></textarea>'
+    + '<div class="photo" id="nPhotoBox">' + notePhotoHtml() + '</div><input type="file" id="nFile" accept="image/*" hidden>'
+    + '<div class="acts"><button class="send" id="nAdd"' + (H.busy ? ' disabled' : '') + '>Add note</button></div></div>';
+  if (r.state === 'new') h += '<div class="sec"><h3>Not needed any more?</h3><p class="meta" style="margin:0 0 6px">Withdraw it while nobody has been given the job. It closes and stays on the list as Withdrawn.</p>'
+    + '<input type="text" id="wWhy" maxlength="250" placeholder="Why (optional), e.g. guest fixed it">'
+    + '<div class="acts"><button class="send quiet" id="wGo"' + (H.busy ? ' disabled' : '') + '>Withdraw this repair</button></div></div>';
+  else if (open) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
+  m.innerHTML = h + '</div>';
+  $('back').onclick = function () { H.one = null; render(); load(); };
+  if ($('me')) $('me').onchange = function () { put('wslrFix.me', this.value.trim()); };
+  var nameOf = function () { var v = $('me') ? $('me').value.trim() : get('wslrFix.me'); if (v) put('wslrFix.me', v); return v; };
+  var change = function (body, okText) {
+    var who = nameOf();
+    if (!who) { H.oneErr = 'Type your name first.'; H.oneOk = ''; return render(); }
+    H.busy = true; H.oneErr = ''; H.oneOk = ''; render();
+    desk(Object.assign(body, { id: r.id, who: who }, auth(r.id)), function (e, d) {
+      H.busy = false;
+      if (e || !d.ok) { H.oneErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role')) forgetPin(); }
+      else { H.one = d.data; H.oneOk = okText; H.notePhoto = null; H.mine = null; H.all = H.tab === 'all' ? H.all : null; patchList(d.data.repair); }
+      render();
+    });
+  };
+  $('eSave').onclick = function () { change({ op: 'edit', where: $('eWhere').value.trim(), what: $('eWhat').value.trim() }, 'Saved. The maintenance team sees the change, with the old words on its notes.'); };
+  $('nAdd').onclick = function () {
+    var t = $('nText').value.trim();
+    if (!t && !H.notePhoto) { H.oneErr = 'Write a note or add a photo.'; return render(); }
+    change(Object.assign({ op: 'note', text: t }, H.notePhoto ? { file: H.notePhoto } : {}), 'Note added.');
+  };
+  if ($('wGo')) $('wGo').onclick = function () { change({ op: 'withdraw', why: $('wWhy').value.trim() }, 'Withdrawn. It is closed on the maintenance list.'); };
+  wireNotePhoto();
+  $('nFile').onchange = function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    var t = $('nText').value;
+    readPhoto(f, function (p) { if (p && p.error) { H.oneErr = p.error; H.notePhoto = null; } else { H.notePhoto = p; H.oneErr = ''; } render(); $('nText').value = t; });
+  };
+}
+function notePhotoHtml() {
+  return H.notePhoto ? '<div class="got"><img alt="Your photo" src="' + esc(H.notePhoto.thumb) + '"><span>Photo added</span><button type="button" id="nNo">Remove</button></div>'
+    : '<button type="button" class="add" id="nAddPhoto">' + ICON.cam + 'Add a photo</button>';
+}
+function wireNotePhoto() {
+  if ($('nAddPhoto')) $('nAddPhoto').onclick = function () { $('nFile').click(); };
+  if ($('nNo')) $('nNo').onclick = function () { H.notePhoto = null; $('nPhotoBox').innerHTML = notePhotoHtml(); wireNotePhoto(); };
+}
+// after a change, the list behind shows it too (without waiting for a reload)
+function patchList(r) {
+  [H.all].forEach(function (d) { if (!d) return; d.repairs.forEach(function (x, i) { if (x.id === r.id) { r.notes = x.notes + 1; d.repairs[i] = r; } }); });
 }
 
 // start: bring back anything typed before a reload, then ask the app whether this code is still good
