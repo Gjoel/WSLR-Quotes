@@ -7,7 +7,11 @@
 <meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.8 (16 Dec 2026), for Maintenance View 1.18.
+  WSLR report page 1.9 (17 Dec 2026), for Maintenance View 1.19.
+  1.9 (Joel 17 Dec 2026): the staff page is ONE page, the repairs list, with an Add maintenance button. No tabs.
+  With the PIN it lists every repair; without it, the ones sent from this computer, and anybody can still add one.
+  With the PIN a repair can also be made Priority, given to someone or to a contractor, marked fixed or opened again,
+  and (when text alerts are on) people told by text. Settings (manager PIN, not remembered) has the team, leave and texts.
   1.8: the name box is never emptied by a blank (the last name used stays), words typed on a repair stay when its
   answer arrives, a note carries a number so a slow first try is not saved twice, and a slow list does not replace a newer one.
   1.7 (Joel 16 Dec 2026): a photo on a repair's notes opens full size (click it); other files open in a new tab.
@@ -67,7 +71,7 @@
   .lead { margin:2px 0 12px; color:var(--soft); }
   label.f { display:block; font-size:13.5px; line-height:18px; font-weight:700; color:var(--soft); margin:16px 0 5px; }
   label.f:first-child { margin-top:0; }
-  input[type=text], input[type=password], textarea { width:100%; border:1px solid #c9c9c9; border-radius:8px; padding:0 12px; min-height:44px; background:#fff; font-size:15px; }
+  input[type=text], input[type=password], input[type=tel], input[type=date], textarea { width:100%; border:1px solid #c9c9c9; border-radius:8px; padding:0 12px; min-height:44px; background:#fff; font-size:15px; }
   textarea { padding:10px 12px; min-height:110px; resize:vertical; display:block; line-height:22px; }
   input:focus, textarea:focus { outline:2px solid var(--bright); outline-offset:0; border-color:var(--bright); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
@@ -165,11 +169,28 @@
   .lay-bar { display:flex; gap:8px; }
   .lay-bar a { text-decoration:none; }
   .tabs .sh { display:none; }
-  .pinbox { max-width:400px; margin:6vh auto 0; }
-  .pinbox input { letter-spacing:4px; font-size:20px; text-align:center; }
+  /* 1.9: one page */
+  .addbtn { width:auto; margin:0; min-height:44px; padding:0 20px; }
+  .pinbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-bottom:12px; padding:12px 18px; }
+  .pinbar p { margin:0; flex:1 1 300px; color:var(--soft); }
+  .pinbar p b { color:var(--deep); }
+  .pinbar input[type=password] { width:150px; letter-spacing:3px; text-align:center; }
+  .pinbar .msg { margin:0; flex:1 0 100%; }
+  .st.pri { background:var(--badink); color:#fff; margin-right:6px; vertical-align:middle; position:relative; top:-1px; }
+  .hint { margin:6px 0 0; font-size:13.5px; line-height:18px; color:var(--soft); }
+  .formhead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 14px; }
+  .formhead h2 { margin:0; font-size:22px; line-height:28px; font-weight:800; color:var(--deep); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; align-items:end; }
+  .setw { max-width:640px; margin:0 auto; }
+  .setw h3 { margin:0 0 4px; font-size:17px; line-height:24px; font-weight:700; color:var(--deep); }
+  .setw .card { margin-bottom:14px; } .setw .card > p { margin:0 0 10px; color:var(--soft); }
+  .setw .bar { margin:0; } .setw .bar + .hint { margin-top:10px; } #xBk label.f { margin-top:16px; } .setw .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .setw .acts .send { width:auto; margin:0; }
+  .per { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:11px 0; min-height:48px; color:inherit; }
+  .per:last-of-type { border-bottom:0; } .per:hover { background:var(--info); }
+  .per b { flex:0 0 130px; color:var(--deep); } .per span.mo { flex:1; color:var(--soft); }
   @media (max-width:760px) {
     /* 1.7: phones */
-    body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
     header { position:sticky; padding:4px 14px; }
     .bar-in { min-height:50px; }
     header img { height:30px; }
@@ -184,16 +205,19 @@
     .tabs .lg { display:none; } .tabs .sh { display:inline; }
     main { padding:14px 12px 24px; }
     main.wide { padding-left:12px; padding-right:12px; }
-    .card { padding:16px 14px; }
-    input[type=text], input[type=password], textarea { font-size:16px; }   /* iPhones zoom in on anything smaller */
+    .card { padding:16px 14px; } .card.one { padding:0; }
+    input[type=text], input[type=password], input[type=tel], input[type=date], textarea { font-size:16px; }   /* iPhones zoom in on anything smaller */
     .chips button { font-size:14px; padding:7px 12px; }
     /* the lists */
     .bar { gap:8px; margin-bottom:10px; }
     .bar input[type=text] { flex:1 1 0; min-width:0; }
+    .bar .addbtn { flex:1 0 100%; min-height:50px; }
+    .pinbar { padding:12px 14px; } .pinbar input[type=password] { flex:1 1 0; width:auto; }
     .bar > .chips { flex-wrap:nowrap; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
     .bar > .chips::-webkit-scrollbar { display:none; }
     .bar .chips button { white-space:nowrap; flex:0 0 auto; }
     .rows { padding:0 14px; }
+    .two { grid-template-columns:1fr; } .per b { flex-basis:88px; }
     .row { grid-template-columns:1fr auto; grid-template-areas:"wh st" "wt wt" "id rp"; gap:3px 10px; padding:12px 0; }
     .row.head { display:none; }
     .row .wh { grid-area:wh; font-size:17px; }
@@ -250,7 +274,7 @@ var STAFF_HOST = location.hostname === 'gjoel.github.io' || (/^(localhost|127\.0
 if (!M.staff && !M.u && STAFF_HOST) { M.staff = true; M.open = true; }
 var S = { view: 'form', what: '', where: '', urgency: 'This week', reply: false, photo: null, err: '', busy: false, ref: '', nonce: '' };
 // 1.5: the History (staff page only)
-var H = { tab: 'form', mine: null, all: null, err: '', busy: false, q: '', show: { mine: 'all', all: 'open' }, one: null, oneAuth: '', oneErr: '', oneOk: '', notePhoto: null, limit: 200 };
+var H = { tab: 'mine', mine: null, all: null, err: '', busy: false, q: '', show: { mine: 'all', all: 'open' }, one: null, oneAuth: '', oneErr: '', oneOk: '', notePhoto: null, limit: 200 };
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -259,6 +283,10 @@ function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private 
 // 1.8: the last name used on this phone or computer (the maintenance app's launcher, on the same site, keeps it too)
 function me() { return get('wslrFix.me') || get('wslrMaintView.me'); }
 function setMe(v) { v = String(v || '').trim().slice(0, 40); if (v) put('wslrFix.me', v); }
+// 1.9: who is making changes here, apart from me(): the last one who reported something may be somebody else
+function by() { return get('wslrFix.by') || get('wslrMaintView.me'); }
+function setBy(v) { v = String(v || '').trim().slice(0, 40); if (v) put('wslrFix.by', v); }
+function actor() { return H.one ? by() : me(); }
 function draftKey() { return 'wslrFix.draft.' + (M.staff ? 'staff' : M.u); }
 function newNonce() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
 
@@ -300,11 +328,12 @@ function readPhoto(file, cb) {
 /* ---------------- the page ---------------- */
 function render() {
   var m = $('main');
-  if (M.staff && S.view !== 'dead') { tabsHtml(); if (H.tab !== 'form') { m.className = 'wide'; renderDesk(); return outLine(); } }
+  if (M.staff) { $('title').firstChild.nodeValue = 'Maintenance'; $('sub').textContent = 'Repairs list'; }
+  if (M.staff && S.view !== 'dead' && H.tab === 'settings') { m.className = ''; renderSettings(); return outLine(); }
+  if (M.staff && S.view !== 'dead' && H.tab !== 'form') { m.className = 'wide'; renderDesk(); return outLine(); }
   m.className = '';
   if (M.staff) setTimeout(outLine, 0);
-  $('sub').textContent = M.staff ? 'Staff report' : 'Surf Leisure Resort';
-  $('title').firstChild.nodeValue = M.staff ? 'Report a repair' : 'Something need fixing?';
+  if (!M.staff) { $('sub').textContent = 'Surf Leisure Resort'; $('title').firstChild.nodeValue = 'Something need fixing?'; }
   if (!M.staff && !M.p && (!M.u || !M.k)) S.view = 'nocode';
   if (S.view === 'nocode' || S.view === 'dead') {
     m.innerHTML = '<div class="card done"><h2>' + (S.view === 'dead' ? 'This code is not working' : 'Scan the code in your cabin') + '</h2>'
@@ -314,32 +343,58 @@ function render() {
   }
   if (S.view === 'done') {
     m.innerHTML = '<div class="card done" role="status"><div class="ok">' + ICON.ok + '</div>'
-      + (M.staff ? '<h2>Sent</h2><p>It goes on the maintenance team\'s list under New.</p>'
-        : '<h2>Thank you</h2><p>Our maintenance team has your message.</p>' + (S.replied ? '<p>We will let you know when it is fixed.</p>' : ''))
-      + (S.ref ? '<div class="ref">Reference ' + esc(S.ref) + '</div>' : M.staff && S.sentN && outHas(S.sentN) ? '<div class="ref" id="sendingRef">Saving to the maintenance list…</div>' : '')
-      + '<button class="send' + (M.staff ? '' : ' quiet') + '" id="again">' + (M.staff ? 'Report another' : 'Report something else') + '</button></div>'
-      + (M.staff ? '' : urgentHtml());
-    $('again').onclick = function () { S.view = 'form'; render(); var w = $('what'); if (w && M.staff) $('where').focus(); };
+      + ('<h2>Thank you</h2><p>Our maintenance team has your message.</p>' + (S.replied ? '<p>We will let you know when it is fixed.</p>' : ''))
+      + (S.ref ? '<div class="ref">Reference ' + esc(S.ref) + '</div>' : '')
+      + '<button class="send quiet" id="again">Report something else</button></div>' + urgentHtml();
+    $('again').onclick = function () { S.view = 'form'; render(); };
     return;
   }
-  var h = '<div class="card">';
+  var h = (M.staff ? '<div class="formhead"><h2>Add maintenance</h2><button type="button" class="ghost" id="toList">‹ Back to the list</button></div>' : '') + '<div class="card">';
   if (M.staff) {
     var recent = recentPlaces();
-    h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(me()) + '">'
+    h += '<label class="f" for="me">Reported by</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(me()) + '">'
       + '<label class="f" for="where">Where?</label><input type="text" id="where" autocomplete="off" placeholder="Cabin or site number, or pick a place" value="' + esc(S.where) + '">'
       + '<div class="chips" id="places">' + recent.concat(PLACES.filter(function (p) { return recent.indexOf(p) < 0; })).map(function (p) { return '<button type="button"' + (p === S.where ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>'
       + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. Tap dripping in the bathroom">' + esc(S.what) + '</textarea>'
-      ;
+      + extraHtml();
   } else {
     h += '<div class="place">' + esc(M.u) + '</div><p class="lead">Tell us what is wrong and our maintenance team will see it straight away.</p>'
       + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. The bathroom tap is dripping">' + esc(S.what) + '</textarea>';
   }
   h += '<div class="photo" id="photo">' + photoHtml() + '</div><input type="file" id="file" accept="image/*" hidden>';
   h += (S.err ? '<div class="msg bad" role="alert">' + esc(S.err) + '</div>' : '')
-    + '<button class="send" id="send"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? '<span class="spin"></span>Sending…' : (M.staff ? 'Send' : 'Send to maintenance')) + '</button></div>'
+    + '<button class="send" id="send"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? '<span class="spin"></span>Sending…' : (M.staff ? 'Add to the list' : 'Send to maintenance')) + '</button></div>'
     + urgentHtml();
   m.innerHTML = h;
   wire();
+}
+// 1.9: with the PIN, a new repair can be Priority, given to someone, and (texts on) people told about it
+function opts() { try { return JSON.parse(get('wslrFix.opts') || '{}') || {}; } catch (e) { return {}; } }
+function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function nameChips(id, names, on, label) {
+  return '<div class="chips" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + names.map(function (n) { var y = on.indexOf(n) >= 0; return '<button type="button" data-n="' + esc(n) + '" aria-pressed="' + y + '"' + (y ? ' class="on"' : '') + '>' + esc(n) + (id !== 'tell' && id !== 'gTell' && n in (opts().away || {}) ? ' (leave)' : '') + '</button>'; }).join('') + '</div>';
+}
+function wireNames(id, many, cb) {
+  var box = $(id); if (!box) return;
+  Array.prototype.forEach.call(box.children, function (b) { b.onclick = function () {
+    var y = !b.classList.contains('on');
+    if (!many) Array.prototype.forEach.call(box.children, function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    b.classList.toggle('on', y); b.setAttribute('aria-pressed', String(y));
+    cb(namesOn(id));
+  }; });
+}
+function namesOn(id) { return $(id) ? Array.prototype.map.call($(id).querySelectorAll('.on'), function (b) { return b.getAttribute('data-n'); }) : []; }
+function jobHint(to) { var t = opts().texts, aw = opts().away || {}; return to && to in aw ? to + ' is on leave' + (aw[to] ? ', back ' + dayOf(aw[to]) : '') + '.' + (t ? ' No text goes to them.' : '') : !t || !to ? '' : to.toLowerCase() === actor().toLowerCase() ? '' : t.jobs.indexOf(to) >= 0 ? to + ' gets a text about it.' : to + ' is not set up for texts.'; }
+function dayOf(iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; }
+function tellNames() { var t = opts().texts; return t ? t.tell.filter(function (n) { return n.toLowerCase() !== actor().toLowerCase(); }) : []; }
+function tellDone(tell) { var t = opts().texts; return !!t && tell.every(function (n) { return t.priority.indexOf(n) >= 0; }); }   // Priority texts them anyway
+function priHint() { var t = opts().texts; return t && t.priority.length ? 'Texts ' + andList(t.priority) + ' straight away.' : 'Goes to the top of the maintenance team\'s list.'; }
+function extraHtml() {
+  if (!pin()) return '';
+  var o = opts(), tell = tellNames();
+  return '<label class="tick"><input type="checkbox" id="pri"' + (S.pri ? ' checked' : '') + '><span><b>Priority</b><br><span class="hint">' + esc(priHint()) + '</span></span></label>'
+    + (o.team && o.team.length ? '<label class="f">Who should do it? (optional)</label>' + nameChips('to', o.team, S.to ? [S.to] : [], 'Who should do it') + '<p class="hint" id="toHint">' + esc(jobHint(S.to)) + '</p>' : '')
+    + (tell.length ? '<div id="tellBox"' + (S.pri && tellDone(tell) ? ' hidden' : '') + '><label class="f">Also text (optional)</label>' + nameChips('tell', tell, S.tell || [], 'Also text') + '</div>' : '');
 }
 function urgentHtml() { if (M.staff) return '';   // 1.4: staff (reception) are the office, so no "tell the office" line
   return '<p class="urgent">' + ('Urgent or unsafe? Please call reception on <a href="tel:' + RECEPTION_TEL + '">' + RECEPTION + '</a>') + '</p>'; }
@@ -356,6 +411,10 @@ function keep() {   // what is typed, so re-drawing the page (or a reload) never
 }
 function wire() {
   var w = $('what'); w.oninput = keep;
+  if ($('toList')) $('toList').onclick = function () { keep(); S.err = ''; goHome(); };
+  if ($('pri')) $('pri').onchange = function () { S.pri = this.checked; if ($('tellBox')) $('tellBox').hidden = S.pri && tellDone(tellNames()); };
+  wireNames('to', false, function (a) { S.to = a[0] || ''; $('toHint').textContent = jobHint(S.to); });
+  wireNames('tell', true, function (a) { S.tell = a; });
   if ($('where')) $('where').oninput = function () { keep(); markPlace(); };
   if ($('reply')) $('reply').onchange = keep;
   if ($('me')) $('me').onchange = function () { setMe(this.value); };
@@ -391,7 +450,7 @@ function send() {
   if (M.staff) {
     body.who = $('me').value.trim(); body.where = S.where.trim();
     setMe(body.who);
-    if (!body.who) return fail('Type your name first.');
+    if (!body.who) return fail('Say who reported it.');
     if (!body.where) return fail('Say where it is: a cabin or site number, or a place.');
   }
   if (what.length < 3) return fail(M.staff ? 'Say what needs fixing.' : 'Please tell us what needs fixing.');
@@ -402,10 +461,18 @@ function send() {
     if (body.where && !/^\d/.test(body.where)) {
       var rp = recentPlaces().filter(function (p) { return p !== body.where; }); rp.unshift(body.where); put('wslrFix.places', JSON.stringify(rp.slice(0, 4)));
     }
+    if (pin()) {   // 1.9
+      body.pin = pin(); body.pass = get('wslrFix.pass');
+      if (S.pri) body.urgency = 'Priority';
+      if (S.to) body.to = S.to;
+      if (S.tell && S.tell.length) body.tell = S.tell;
+    }
     OUT.push({ body: body, at: Date.now() }); saveOut();
-    S.ref = ''; S.sentN = body.n; S.view = 'done'; S.what = ''; S.where = ''; S.photo = null; S.urgency = 'This week'; S.nonce = ''; S.err = '';
+    H.ok = 'Added: ' + body.where + ', "' + what.slice(0, 60) + (what.length > 60 ? '…' : '') + '"' + (S.to ? ', for ' + S.to : '') + '.';
+    S.pri = false; S.to = ''; S.tell = [];
+    S.what = ''; S.where = ''; S.photo = null; S.urgency = 'This week'; S.nonce = ''; S.err = '';
     try { sessionStorage.removeItem(draftKey()); } catch (e2) { /* ignore */ }
-    render(); window.scrollTo(0, 0);
+    goHome(true);
     flush();
     return;
   }
@@ -449,7 +516,7 @@ function outLine() {
   Array.prototype.forEach.call(d.querySelectorAll('[data-back]'), function (b) {
     b.onclick = function () {
       var r = REFUSED.splice(Number(b.getAttribute('data-back')), 1)[0];
-      S.what = r.body.what; S.where = r.body.where; S.photo = r.body.file || null; S.nonce = ''; S.view = 'form'; S.err = r.why; H.tab = 'form'; H.one = null;
+      S.what = r.body.what; S.where = r.body.where; S.photo = r.body.file || null; S.pri = r.body.urgency === 'Priority'; S.to = r.body.to || ''; S.tell = r.body.tell || []; S.nonce = ''; S.view = 'form'; S.err = r.why; H.tab = 'form'; H.one = null;
       render(); window.scrollTo(0, 0);
     };
   });
@@ -465,14 +532,13 @@ function flush() {
     OUT = OUT.filter(function (o) { return o !== item; }); saveOut();
     if (d.ok) {
       if (d.data && d.data.k) { addMine(d.data.id, d.data.k); H.mine = null; }
-      if (S.view === 'done' && S.sentN === item.body.n) { S.ref = (d.data && d.data.id) || ''; if (H.tab === 'form') render(); }
-      else if (H.tab === 'mine' && !H.one) load();
+      if (H.tab !== 'form' && !H.one) load();
     } else {
+      if (d.code === 'pin' || d.code === 'role') forgetPin();
+      H.ok = '';
       REFUSED.push({ body: item.body, why: d.error || 'The maintenance list did not take it.' });
-      if (S.view === 'done' && S.sentN === item.body.n) { S.sentN = ''; }
+      if (H.tab !== 'form' && H.tab !== 'settings' && !H.one) render();
     }
-    if (H.tab === 'form' || H.tab === 'mine') { if (H.tab === 'form' && S.view === 'done') render(); }
-    tabsHtml();
     outLine();
     flush();
   });
@@ -484,35 +550,96 @@ function mineKeys() { try { var a = JSON.parse(get('wslrFix.mine') || '[]'); ret
 function addMine(id, k) { var a = mineKeys().filter(function (x) { return x.id !== id; }); a.unshift({ id: id, k: k }); put('wslrFix.mine', JSON.stringify(a.slice(0, 300))); }
 function keyOf(id) { var x = mineKeys().filter(function (y) { return y.id === id; })[0]; return x ? x.k : ''; }
 function pin() { return get('wslrFix.pin'); }
-function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); localStorage.removeItem('wslrFix.pass'); } catch (e) { /* ignore */ } H.all = null; }
-function tabsHtml() {
-  var t = $('tabs'), n = mineKeys().length + OUT.length;
-  t.hidden = false;
-  t.innerHTML = '<div>' + [['form', '<span class="lg">Report a repair</span><span class="sh">Report</span>'],
-    ['mine', '<span class="lg">Sent from this computer</span><span class="sh">Sent from here</span>' + (n ? '<span class="n">' + n + '</span>' : '')], ['all', 'All repairs']]
-    .map(function (x) { return '<button type="button" data-tab="' + x[0] + '"' + (H.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
-  Array.prototype.forEach.call(t.querySelectorAll('button'), function (b) {
-    b.onclick = function () { if (H.tab === 'form') keep(); H.tab = b.getAttribute('data-tab'); H.one = null; H.err = ''; H.q = ''; H.limit = 200; render(); window.scrollTo(0, 0); load(); };
+function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); localStorage.removeItem('wslrFix.pass'); localStorage.removeItem('wslrFix.opts'); } catch (e) { /* ignore */ } H.all = null; }
+// 1.9: the list this computer may see: every repair with the PIN, the ones it sent without
+function goHome(keepOk) { MGR = null; H.tab = pin() ? 'all' : 'mine'; H.one = null; H.err = ''; if (!keepOk) H.ok = ''; render(); window.scrollTo(0, 0); load(); }
+function goAdd() { H.tab = 'form'; H.one = null; H.ok = ''; S.view = 'form'; S.err = ''; render(); window.scrollTo(0, 0); ($('me') && !$('me').value ? $('me') : $('where')).focus(); }
+function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function (e, d) { cb(e ? (e === 'slow' ? 'That is taking a long time. Try again.' : 'Could not reach the maintenance list. Check the internet and try again.') : null, d || {}); }); }
+/* 1.9: Settings: the team, leave, and texts. The manager PIN is typed each time and never kept on the computer (unless
+   the manager PIN is the one this computer opens the list with). */
+var MGR = null, SET = null, GETS = [['all', 'All'], ['own', 'Own jobs'], ['none', 'None']];
+function mgrAuth() { return MGR || (opts().mgr && pin() ? { pin: pin(), pass: get('wslrFix.pass') } : null); }
+function goSettings() { H.tab = 'settings'; H.one = null; H.ok = ''; H.setErr = ''; H.setOk = ''; H.person = null; SET = null; render(); window.scrollTo(0, 0); if (mgrAuth()) settings({ op: 'texts' }, ''); else $('mPin').focus(); }
+function settings(body, okText) {
+  var a = mgrAuth(); if (!a) return;
+  H.busy = true; H.setErr = ''; H.setOk = '';
+  Array.prototype.forEach.call(document.querySelectorAll('.setw button'), function (b) { b.disabled = true; });
+  desk(Object.assign({}, body, a), function (e, d) {
+    H.busy = false;
+    if (H.tab !== 'settings') return;
+    if (e || !d.ok) { H.setErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role' || d.code === 'locked')) { MGR = null; SET = null; } }
+    else { H.setOk = okText; if (body.op !== 'textsTest') { SET = d.data; if (MGR) MGR.pass = d.data.pass; if (body.op === 'textsSave') H.person = null; } }
+    if (H.setErr && H.person && SET) { $('setMsg').innerHTML = setMsg(); Array.prototype.forEach.call(document.querySelectorAll('.setw button'), function (b) { b.disabled = false; }); return; }   // what was typed stays
+    if (body.op === 'textsTest' && H.person) { $('setMsg').innerHTML = setMsg(); Array.prototype.forEach.call(document.querySelectorAll('.setw button'), function (b) { b.disabled = false; }); return; }
+    render();
   });
 }
-function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function (e, d) { cb(e ? (e === 'slow' ? 'That is taking a long time. Try again.' : 'Could not reach the maintenance list. Check the internet and try again.') : null, d || {}); }); }
+function setMsg() { return H.setErr ? '<div class="msg bad" role="alert" style="margin:0 0 12px">' + esc(H.setErr) + '</div>' : H.setOk ? '<div class="msg good" role="status" style="margin:0 0 12px">' + esc(H.setOk) + '</div>' : ''; }
+function seg(id, list, on) { return '<div class="bar"><div class="chips" id="' + id + '">' + list.map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (x[0] === on) + '"' + (x[0] === on ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>'; }
+function segOn(id) { var b = $(id).querySelector('.on'); return b ? b.getAttribute('data-v') : ''; }
+function wireSeg(id, cb) { Array.prototype.forEach.call($(id).children, function (b) { b.onclick = function () { Array.prototype.forEach.call($(id).children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); if (cb) cb(b.getAttribute('data-v')); }; }); }
+function mob(s) { return String(s).replace(/^(....)(...)(...)$/, '$1 $2 $3'); }
+function renderSettings() {
+  var m = $('main'), p = H.person;
+  var h = '<div class="setw"><div class="formhead"><h2>' + (p ? (p.isNew ? 'Add somebody' : esc(p.name)) : 'Settings') + '</h2><button type="button" class="ghost" id="setBack">‹ ' + (p ? 'Back to Settings' : 'Back to the list') + '</button></div><div id="setMsg">' + setMsg() + '</div>';
+  if (!mgrAuth()) h += '<div class="card"><h3>The team and text alerts</h3><p>Who gets texts, mobiles and leave. This needs the manager PIN, each time.</p>'
+      + '<div class="bar"><input type="password" id="mPin" aria-label="Manager PIN" placeholder="Manager PIN" inputmode="numeric" autocomplete="off" style="flex:1 1 180px;width:auto"><button type="button" class="ghost" id="mGo">Open</button></div></div>';
+  else if (!SET) h += '<div class="card empty"><span class="spin"></span> Loading…</div>';
+  else if (p) h += '<div class="card"><div class="two"><div><label class="f" for="xName">Name</label><input type="text" id="xName" maxlength="40" autocomplete="off" value="' + esc(p.name) + '"></div>'
+      + '<div><label class="f" for="xMob">Mobile</label><input type="tel" id="xMob" autocomplete="off" placeholder="04…" value="' + esc(mob(p.mobile)) + '"></div></div>'
+      + '<label class="f">Which texts?</label>' + seg('xGets', GETS, p.gets) + '<p class="hint">All: Priority jobs, and the jobs they are given. Own jobs: only the ones they are given.</p>'
+      + '<label class="f">Leave</label>' + seg('xLeave', [['0', 'At work'], ['1', 'On leave']], p.away ? '1' : '0')
+      + '<div id="xBk"' + (p.away ? '' : ' hidden') + '><label class="f" for="xBack">Back on (optional)</label><input type="date" id="xBack" style="max-width:220px" value="' + esc(p.away ? p.back : '') + '"><p class="hint">No texts until that day, then they start again by themselves.</p></div>'
+      + '<label class="tick"><input type="checkbox" id="xTell"' + (p.tell ? ' checked' : '') + '><span>Can be picked under “Also text” on a job</span></label>'
+      + '<div class="acts"><button type="button" class="send" id="xSave">Save</button>' + (p.isNew ? '' : '<button type="button" class="ghost" id="xTest">Send a test text</button><button type="button" class="ghost" id="xDel">Remove</button>') + '</div></div>';
+  else h += '<div class="card"><h3>Text alerts</h3><p>A Priority job texts everybody set to All. A job you give to somebody texts only them.</p>' + seg('txOn', [['0', 'Off'], ['1', 'On']], SET.on ? '1' : '0')
+      + (SET.login ? '' : '<p class="hint">The text service login is not set up yet, so texts cannot be turned on.</p>') + '</div>'
+      + '<div class="card"><h3>The team</h3><p>Who a job can be given to. Pick somebody to change their mobile, texts or leave.</p>'
+      + SET.people.map(function (x, i) {
+        return '<button type="button" class="per" data-per="' + i + '"><b>' + esc(x.name) + '</b><span class="mo">' + (x.away && x.back ? 'Back ' + dayOf(x.back) : x.mobile ? esc(mob(x.mobile)) : 'No mobile') + '</span>'
+          + (x.away ? '<span class="st new">On leave</span>' : !x.mobile || x.gets === 'none' ? '<span class="st withdrawn">No texts</span>' : '<span class="st fixed">' + (x.gets === 'all' ? 'All texts' : 'Own jobs') + '</span>') + '</button>';
+      }).join('') + '<div class="acts"><button type="button" class="ghost" data-per="-1">+ Add somebody</button></div></div>';
+  if (!p && pin()) h += '<div class="card"><h3>This computer</h3><p>It remembers the PIN for the repairs list.</p><button type="button" class="ghost" id="forget">Forget the PIN</button></div>';
+  m.innerHTML = h + '</div>';
+  $('setBack').onclick = function () { if (p) { H.person = null; H.setErr = ''; H.setOk = ''; render(); } else goHome(); };
+  if ($('forget')) $('forget').onclick = function () { forgetPin(); H.pinErr = ''; goHome(); };
+  if ($('mPin')) {
+    var go = function () { var v = $('mPin').value.trim(); if (!v) return; MGR = { pin: v, pass: '' }; settings({ op: 'texts' }, ''); };
+    $('mGo').onclick = go; $('mPin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
+  if ($('txOn')) wireSeg('txOn', function (v) { if ((v === '1') !== SET.on) settings({ op: 'textsSave', on: v === '1' }, v === '1' ? 'Texts are on.' : 'Texts are off.'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-per]'), function (b) { b.onclick = function () {
+    H.person = Object.assign({}, SET.people[Number(b.getAttribute('data-per'))] || { isNew: true, name: '', mobile: '', gets: 'all' }); H.setErr = ''; H.setOk = ''; render(); window.scrollTo(0, 0);
+  }; });
+  if (!$('xSave')) return;
+  wireSeg('xGets'); wireSeg('xLeave', function (v) { $('xBk').hidden = v !== '1'; });
+  $('xSave').onclick = function () {
+    var x = { name: $('xName').value.trim(), mobile: $('xMob').value.trim(), gets: segOn('xGets'), tell: $('xTell').checked, leave: segOn('xLeave') === '1', back: $('xBack').value };
+    settings({ op: 'textsSave', was: p.isNew ? '' : p.name, person: x }, x.name + ' is saved.');
+  };
+  if ($('xTest')) $('xTest').onclick = function () {
+    if ($('xMob').value.replace(/\D/g, '') !== p.mobile) { H.setErr = 'Save the mobile first.'; $('setMsg').innerHTML = setMsg(); return; }
+    settings({ op: 'textsTest', name: p.name }, 'Sent. Check the phone.');
+  };
+  if ($('xDel')) $('xDel').onclick = function () { if (this.textContent === 'Remove') { this.textContent = 'Press again to remove'; return; } settings({ op: 'textsSave', was: p.name, remove: true }, p.name + ' is off the list.'); };
+}
 // fetch the list for the tab that is open
 function load() {
   var my = H.seq = (H.seq || 0) + 1;   // 1.8: only the newest question's answer is used
   if (H.tab === 'mine') {
     var items = mineKeys();
     if (!items.length) { H.mine = { repairs: [] }; return render(); }
-    H.busy = true; render();
+    H.busy = true; if (!H.mine) render();
     desk({ op: 'mine', items: items }, function (e, d) { if (my !== H.seq) return; H.busy = false; if (e || !d.ok) { H.err = e || d.error; } else { H.err = ''; H.mine = d.data; } render(); });
   } else if (H.tab === 'all') {
     if (!pin()) return render();
-    H.busy = true; render();
+    H.busy = true; if (!H.all) render();
     desk({ op: 'all', pin: pin(), pass: get('wslrFix.pass') }, function (e, d) {
       if (my !== H.seq) return;
       H.busy = false;
-      if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.err = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; }
+      if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.pinErr = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; H.tab = 'mine'; if (!H.mine) return load(); }
       else if (e || !d.ok) H.err = e || d.error;
-      else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); }
+      else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); put('wslrFix.opts', JSON.stringify({ team: d.data.team || [], away: d.data.away || {}, texts: d.data.texts || null, contractors: d.data.contractors || [], mgr: !!d.data.manager })); }
       render();
     });
   }
@@ -531,6 +658,7 @@ function stHtml(r) {
     : r.state === 'fixed' ? 'Fixed ' + when(String(r.fixed).slice(0, 10)) : 'Withdrawn';
   return '<span class="st ' + r.state + '" title="' + esc(t) + '">' + esc(t) + '</span>';
 }
+function priHtml(r) { return r.urgency === 'Priority' && (r.state === 'new' || r.state === 'alloc') ? '<span class="st pri">Priority</span>' : ''; }
 var SHOW = [['open', 'Not fixed yet'], ['new', 'New'], ['alloc', 'Allocated'], ['fixed', 'Fixed'], ['withdrawn', 'Withdrawn'], ['all', 'Everything']];
 function shown(list) {
   var f = H.show[H.tab], q = H.q.trim().toLowerCase();
@@ -545,29 +673,35 @@ function shown(list) {
 function renderDesk() {
   var m = $('main');
   if (H.one) return renderOne();
-  if (H.tab === 'all' && !pin()) {
-    m.innerHTML = '<div class="card pinbox"><label class="f" for="pin">Reception PIN</label><input type="password" id="pin" inputmode="numeric" autocomplete="off">'
-      + '<p class="lead" style="margin-top:8px;font-size:14px">Typed once. This computer remembers it until you press Forget the PIN.</p>'
-      + (H.err ? '<div class="msg bad" role="alert">' + esc(H.err) + '</div>' : '')
-      + '<button class="send" id="pinGo">Open all repairs</button></div>';
-    var go = function () { var v = $('pin').value.trim(); if (!v) return; put('wslrFix.pin', v); H.err = ''; load(); };
-    $('pinGo').onclick = go; $('pin').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('pin').focus();
-    return;
-  }
+  H.tab = pin() ? 'all' : 'mine';
   var data = H.tab === 'mine' ? H.mine : H.all, list = data ? data.repairs : null;
-  if (H.tab === 'mine' && list) list = OUT.map(function (o) {   // 1.6: not on the list yet
+  list = OUT.map(function (o) {   // 1.6: not on the list yet
     return { id: '', where: o.body.where, what: o.body.what, state: 'sending', reportedBy: o.body.who, reported: '', notes: 0 };
-  }).concat(list);
-  var h = '<div class="bar"><input type="text" id="q" placeholder="Search: cabin, words, name or R number" value="' + esc(H.q) + '">'
+  }).concat(list || []);
+  if (!data && !OUT.length) list = null;
+  var h = '<div class="bar"><button type="button" class="send addbtn" id="add">+ Add maintenance</button>'
+    + '<input type="text" id="q" aria-label="Search" placeholder="Search: cabin, words, name or R number" value="' + esc(H.q) + '">'
     + '<button type="button" class="ghost" id="reload">Refresh</button>'
-    + (H.tab === 'all' ? '<button type="button" class="ghost" id="forget">Forget the PIN</button>' : '') + '</div>'
+    + '<button type="button" class="ghost" id="settings">Settings</button>' + '</div>'
+    + (H.ok ? '<div class="msg good" role="status" style="margin:0 0 12px">' + esc(H.ok) + '</div>' : '')
+    + (H.tab === 'mine' ? '<div class="card pinbar"><p><b>Only the repairs sent from this computer are showing.</b> Type the reception PIN once to see them all.</p>'
+      + '<input type="password" id="pin" aria-label="Reception PIN" placeholder="PIN" inputmode="numeric" autocomplete="off"><button type="button" class="ghost" id="pinGo">Open all</button>'
+      + (H.pinErr ? '<div class="msg bad" role="alert">' + esc(H.pinErr) + '</div>' : '') + '</div>' : '')
     + '<div class="bar"><div class="chips" id="show">' + SHOW.map(function (x) { return '<button type="button" data-show="' + x[0] + '"' + (H.show[H.tab] === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>'
     + (H.err ? '<div class="msg bad" role="alert" style="margin:0 0 10px">' + esc(H.err) + '</div>' : '')
     + '<div id="list"></div>';
+  var old = $('pin') ? $('pin').value : '', had = document.activeElement && document.activeElement.id, oq = $('q') ? $('q').selectionStart : 0;   // a list arriving does not lose what is being typed
   m.innerHTML = h;
+  if ($('pin') && old && !H.pinErr) $('pin').value = old;
+  if ((had === 'pin' || had === 'q') && $(had)) { $(had).focus(); if (had === 'q') $('q').setSelectionRange(oq, oq); }
+  $('add').onclick = goAdd;
   $('q').oninput = function () { H.q = this.value; H.limit = 200; listHtml(list); };
-  $('reload').onclick = load;
-  if ($('forget')) $('forget').onclick = function () { forgetPin(); H.err = ''; render(); };
+  $('reload').onclick = function () { H.ok = ''; load(); };
+  $('settings').onclick = goSettings;
+  if ($('pin')) {
+    var go = function () { var v = $('pin').value.trim(); if (!v) return; put('wslrFix.pin', v); H.pinErr = ''; H.ok = ''; H.limit = 200; goHome(); };
+    $('pinGo').onclick = go; $('pin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
   Array.prototype.forEach.call(document.querySelectorAll('#show button'), function (b) {
     b.onclick = function () { H.show[H.tab] = b.getAttribute('data-show'); H.limit = 200; render(); };
   });
@@ -576,14 +710,15 @@ function renderDesk() {
 function listHtml(list) {
   var box = $('list');
   if (!list) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.busy ? 'Loading…' : '') + '</div></div>'; return; }
-  if (H.tab === 'mine' && !mineKeys().length && !OUT.length) { box.innerHTML = '<div class="rows"><div class="empty">Nothing has been sent from this computer yet. Repairs sent from the Report a repair tab will show here.</div></div>'; return; }
-  var rows = shown(list);
+  if (H.tab === 'mine' && !mineKeys().length && !OUT.length) { box.innerHTML = '<div class="rows"><div class="empty">Nothing has been sent from this computer yet. Press Add maintenance to report something.</div></div>'; return; }
+  var rows = shown(list), up = function (r) { return r.state === 'sending' ? 0 : priHtml(r) ? 1 : 2; };
+  rows = rows.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return up(a[0]) - up(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });   // 1.9: Priority first
   if (!rows.length) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.q.trim() ? 'Nothing matches that search.' : 'None here.') + '</div></div>'; return; }
   box.innerHTML = '<div class="rows"><div class="row head"><span>Ref</span><span>Where</span><span>What</span><span>Status</span><span>Reported</span></div>'
     + rows.slice(0, H.limit).map(function (r) {
       if (r.state === 'sending') return '<div class="row"><span class="id">…</span><span class="wh">' + esc(r.where) + '</span><span class="wt">' + esc(r.what) + '</span><span class="stc"><span class="st sending">Sending…</span></span><span class="rp">just now<br><small>' + esc(r.reportedBy) + '</small></span></div>';
       return '<button type="button" class="row" data-id="' + esc(r.id) + '"><span class="id">' + esc(r.id) + '</span><span class="wh">' + esc(r.where || '—') + '</span>'
-        + '<span class="wt">' + esc(r.what) + (r.notes > 1 ? ' <small>· ' + r.notes + ' notes</small>' : '') + '</span><span class="stc">' + stHtml(r) + '</span>'
+        + '<span class="wt">' + priHtml(r) + esc(r.what) + (r.notes > 1 ? ' <small>· ' + r.notes + ' notes</small>' : '') + '</span><span class="stc">' + stHtml(r) + '</span>'
         + '<span class="rp">' + when(r.reported) + '<br><small>' + esc(r.reportedBy) + '</small></span></button>';
     }).join('')
     + (rows.length > H.limit ? '<div class="more">Showing ' + H.limit + ' of ' + rows.length + '. <button type="button" class="ghost" id="more">Show more</button></div>' : '') + '</div>';
@@ -602,7 +737,7 @@ function openOne(id) {
   });
 }
 // 1.8: what is typed on a repair and not saved yet, kept when the page is drawn again (its answer, or a note, arriving)
-var TYPED = { id: '', v: {} }, ONE_BOXES = ['eWhere', 'eWhat', 'nText', 'wWhy'];
+var TYPED = { id: '', v: {} }, ONE_BOXES = ['eWhere', 'eWhat', 'nText', 'wWhy', 'fDid', 'fBy', 'gCo'];
 function keepOne() {
   var b = $('main').querySelector('[data-one]'), id = b ? b.getAttribute('data-one') : '';
   if (!b) return;
@@ -611,14 +746,29 @@ function keepOne() {
 }
 function renderOne() {
   keepOne();
-  var m = $('main'), o = H.one, r = o.repair, name = me(), open = r.state === 'new' || r.state === 'alloc';
+  var m = $('main'), o = H.one, r = o.repair, name = by(), open = r.state === 'new' || r.state === 'alloc';
   var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button></div><div class="card one" data-one="' + esc(r.id) + '">'
-    + '<div class="top"><h2>' + esc(r.where || '—') + '</h2>' + stHtml(r) + '<span class="meta" style="margin:0">' + esc(r.id) + '</span></div>'
+    + '<div class="top"><h2>' + esc(r.where || '—') + '</h2>' + priHtml(r) + stHtml(r) + '<span class="meta" style="margin:0">' + esc(r.id) + '</span></div>'
     + '<p class="meta">Reported ' + when(r.reported) + ' by ' + esc(r.reportedBy) + (r.source ? ' (' + esc(r.source) + ')' : '')
     + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : '') + '</p>'
     + (H.oneOk ? '<div class="msg good" role="status">' + esc(H.oneOk) + '</div>' : '')
     + (H.oneErr ? '<div class="msg bad" role="alert">' + esc(H.oneErr) + '</div>' : '');
-  if (!name) h += '<label class="f" for="me">Your name</label><input type="text" id="me" autocomplete="off" autocapitalize="words">';
+  h += '<label class="f" for="me">Your name, for any change you make here</label><input type="text" id="me" style="max-width:300px" autocomplete="off" autocapitalize="words" value="' + esc(name) + '">';   // 1.9: always shown
+  if (open && H.tab === 'all' && pin()) {   // 1.9: give it to someone, tell people, make it Priority
+    var op = opts(), team = (op.team || []).slice(), tell = tellNames();
+    if (r.allocated && r.allocKind !== 'contractor' && team.indexOf(r.allocated) < 0) team.unshift(r.allocated);
+    h += '<div class="sec"><h3>Who should do it?</h3>'
+      + nameChips('gTo', team, r.allocKind === 'contractor' ? [] : [r.allocated], 'Who should do it') + '<p class="hint" id="gHint"></p>'
+      + '<label class="f" for="gCo">Or a contractor</label><input type="text" id="gCo" list="gCos" maxlength="80" style="max-width:420px" autocomplete="off" placeholder="Pick from Contacts or type a name" value="' + esc(r.allocKind === 'contractor' ? r.allocated : '') + '"><datalist id="gCos">' + (op.contractors || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>'
+      + (tell.length ? '<label class="f">Also text (optional)</label>' + nameChips('gTell', tell, [], 'Also text') : '')
+      + '<div class="acts"><button class="send" id="gGo"' + (H.busy ? ' disabled' : '') + '>Save</button>'
+      + '<button class="ghost" id="gPri"' + (H.busy ? ' disabled' : '') + '>' + (r.urgency === 'Priority' ? 'Not Priority any more' : 'Make it Priority') + '</button></div>'
+      + (r.urgency === 'Priority' ? '' : '<p class="hint">Priority: ' + esc(priHint()) + '</p>') + '</div>';
+  }
+  if (open && H.tab === 'all' && pin()) h += '<div class="sec"><h3>Is it fixed?</h3><div class="two"><div><label class="f" for="fBy">Fixed by</label><input type="text" id="fBy" list="fBys" maxlength="80" autocomplete="off" placeholder="e.g. Craig" value="' + esc(r.allocated) + '"><datalist id="fBys">' + (opts().team || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>'
+      + '<div><label class="f" for="fDid">What was done (optional)</label><input type="text" id="fDid" maxlength="300" placeholder="e.g. New washer"></div></div>'
+      + '<div class="acts"><button class="send" id="fGo"' + (H.busy ? ' disabled' : '') + '>It is fixed</button></div></div>';
+  if (!open && H.tab === 'all' && pin()) h += '<div class="sec"><div class="acts" style="margin:0"><button class="ghost" id="oGo"' + (H.busy ? ' disabled' : '') + '>Open it again</button></div></div>';
   h += '<div class="sec"><h3>The repair</h3>'
     + '<label class="f" for="eWhere">Where?</label><input type="text" id="eWhere" maxlength="80" value="' + esc(r.where) + '">'
     + '<label class="f" for="eWhat">What needs fixing?</label><textarea id="eWhat" maxlength="300" style="min-height:80px">' + esc(r.what) + '</textarea>'
@@ -635,12 +785,12 @@ function renderOne() {
   if (r.state === 'new') h += '<div class="sec"><h3>Not needed any more?</h3><p class="meta" style="margin:0 0 6px">Withdraw it while nobody has been given the job. It closes and stays on the list as Withdrawn.</p>'
     + '<input type="text" id="wWhy" maxlength="250" placeholder="Why (optional), e.g. guest fixed it">'
     + '<div class="acts"><button class="send quiet" id="wGo"' + (H.busy ? ' disabled' : '') + '>Withdraw this repair</button></div></div>';
-  else if (open) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
+  else if (open && !(H.tab === 'all' && pin())) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
   m.innerHTML = h + '</div>';
   if (TYPED.id === r.id) Object.keys(TYPED.v).forEach(function (k) { if ($(k)) $(k).value = TYPED.v[k]; });
-  $('back').onclick = function () { H.one = null; render(); load(); };
-  if ($('me')) $('me').onchange = function () { setMe(this.value); };
-  var nameOf = function () { var v = $('me') ? $('me').value.trim() : me(); setMe(v); return v; };
+  $('back').onclick = function () { goHome(); };
+  $('me').oninput = function () { setBy(this.value); };
+  var nameOf = function () { var v = $('me').value.trim(); setBy(v); return v; };
   var change = function (body, okText) {
     var who = nameOf();
     if (!who) { H.oneErr = 'Type your name first.'; H.oneOk = ''; return render(); }
@@ -649,10 +799,23 @@ function renderOne() {
       H.busy = false;
       if (e || !d.ok) { H.oneErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role')) forgetPin(); }
       else { H.one = d.data; H.oneOk = okText; H.notePhoto = null; H.mine = null; H.all = H.tab === 'all' ? H.all : null; patchList(d.data.repair);
-        (body.op === 'edit' ? ['eWhere', 'eWhat'] : ['wWhy']).forEach(function (k) { if ($(k)) $(k).defaultValue = $(k).value; }); }   // saved: not "typed and not saved" any more
+        (body.op === 'edit' ? ['eWhere', 'eWhat'] : body.op === 'withdraw' ? ['wWhy'] : body.op === 'allocate' ? ['gCo', 'fBy'] : body.op === 'fixed' ? ['fBy', 'fDid'] : []).forEach(function (k) { if ($(k)) $(k).defaultValue = $(k).value; }); }   // saved: not "typed and not saved" any more
       render();
     });
   };
+  if ($('gCo')) $('gCo').oninput = function () { if (this.value.trim()) { Array.prototype.forEach.call($('gTo').children, function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); $('gHint').textContent = 'Contractors are not texted.'; } else $('gHint').textContent = ''; };
+  wireNames('gTo', false, function (a) { if (a[0]) $('gCo').value = ''; $('gHint').textContent = a[0] && a[0] !== r.allocated ? jobHint(a[0]) : ''; });
+  wireNames('gTell', true, function () {});
+  if ($('gGo')) $('gGo').onclick = function () {
+    var to = namesOn('gTo')[0] || '', tl = namesOn('gTell');
+    var co = !to && $('gCo').value.trim(); if (co) to = co;
+    var same = to === r.allocated && (!to || !!co === (r.allocKind === 'contractor'));
+    if (same && !tl.length) { H.oneErr = to ? 'It is already with ' + to + '.' : 'Pick who should do it.'; H.oneOk = ''; return render(); }
+    change({ op: 'allocate', to: to, kind: co ? 'contractor' : 'team', tell: tl }, same ? 'Done. The notes say who was told.' : to ? 'Given to ' + to + '.' : 'Nobody has it now.');
+  };
+  if ($('gPri')) $('gPri').onclick = function () { var on = r.urgency !== 'Priority'; change({ op: 'priority', on: on }, on ? 'It is Priority now.' : 'It is not Priority any more.'); };
+  if ($('fGo')) $('fGo').onclick = function () { if (!$('fBy').value.trim()) { H.oneErr = 'Say who fixed it.'; H.oneOk = ''; render(); return window.scrollTo(0, 0); } change({ op: 'fixed', by: $('fBy').value.trim(), note: $('fDid').value.trim() }, 'Closed as fixed.'); };
+  if ($('oGo')) $('oGo').onclick = function () { change({ op: 'reopen' }, 'It is open again.'); };
   $('eSave').onclick = function () { change({ op: 'edit', where: $('eWhere').value.trim(), what: $('eWhat').value.trim() }, 'Saved. The maintenance team sees the change, with the old words on its notes.'); };
   $('nAdd').onclick = function () {   // 1.6: the note shows at once; it is taken back only if the app refuses it
     var t = $('nText').value.trim(), ph = H.notePhoto, who = nameOf();
@@ -721,7 +884,7 @@ function patchList(r) {
 if (M.staff && OUT.length) setTimeout(flush, 500);   // 1.6: anything not sent last time
 // start: bring back anything typed before a reload, then ask the app whether this code is still good
 try { var d0 = JSON.parse(sessionStorage.getItem(draftKey()) || 'null'); if (d0) { S.what = d0.what || ''; S.where = d0.where || ''; } } catch (e) { /* ignore */ }
-render();
+if (M.staff) goHome(); else render();
 if (M.staff || M.p || (M.u && M.k)) post(Object.assign({ action: 'report', check: true }, who()), function (e, d) {
   if (!e && d && d.ok === false && d.code === 'code') { keep(); S.view = 'dead'; S.err = d.error; render(); }
   else if (!e && d && d.ok && d.data && d.data.place && M.p && d.data.place !== M.u) { keep(); M.u = d.data.place; render(); }   // the app's name for the place
