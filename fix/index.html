@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0b6e8a">
+<meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.5 (16 Dec 2026), for Maintenance View 1.17.
+  WSLR report page 1.6 (16 Dec 2026), for Maintenance View 1.17.
+  1.6 (Joel 16 Dec 2026): the Kitchen planner's look (navy bar with the tabs in it, grey page, white cards, orange Send).
+  Also no waiting on Send (staff page): the report goes into an outbox on this computer (wslrFix.outbox), the page says
+  Sent at once and the outbox sends in the background, trying again every 15 seconds (and next time the page opens)
+  until the app has it. The same n goes with every try, so a slow first try is not saved twice. A report the app
+  refuses comes back with the reason and a button to put it back in the form. Notes show at once too.
   1.5 (Joel 16 Dec 2026): the staff page has a History. Tabs: Report a repair | Sent from this computer | All repairs.
   Each staff report comes back with its own edit key; the page keeps the keys (localStorage wslrFix.mine), so "Sent
   from this computer" needs no PIN and can change only those. "All repairs" asks for the reception PIN once and keeps it on
@@ -26,105 +31,137 @@
   Maintenance View Apps Script (API below, action "report"). No PIN, no login, nothing to install.
 -->
 <style>
-  :root { --bg:#f2f5f7; --card:#fff; --text:#16212c; --muted:#66727f; --line:#dde3ea; --brand:#0b6e8a; --brand2:#e6f2f6;
-    --good:#1f7a3f; --goodbg:#e3f3e8; --bad:#b3261e; --badbg:#fbe6e4; }
+  /* 1.6 (Joel 16 Dec 2026): the Kitchen planner's look (WSLR design system colours, navy bar with the tabs in it,
+     grey page, white cards, orange call-to-action, blue outline buttons, pills). */
+  :root { --navy:#1b2a5e; --deep:#16244f; --blue:#0367ac; --bright:#1878be; --pale:#a5d3f0; --orange:#f5a623; --gold:#f8c054;
+    --bg:#ededed; --info:#e8f3fb; --ink:#333; --soft:#5c6773; --line:#e1e1e1; --warnbg:#fff4e5; --warnline:#e8b96a; --warnink:#7a4a05;
+    --okbg:#e3f4ea; --okink:#17603c; --badbg:#fdecea; --badink:#9b1c14; --badline:#e9a8a2; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; }
-  body { font:17px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  body { font:15px/22px Helvetica, Verdana, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  h1, h2, h3 { font-family:'Work Sans', Helvetica, Arial, sans-serif; }
   button, input, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
-  header { background:var(--brand); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; display:flex; align-items:center; gap:12px; }
-  header img { height:38px; width:auto; display:block; }
-  header h1 { font-size:19px; line-height:1.2; margin:0; text-wrap:balance; }
-  header small { display:block; font-size:13px; font-weight:400; opacity:.9; margin-top:1px; }
-  main { max-width:560px; margin:0 auto; padding:14px 14px calc(28px + env(safe-area-inset-bottom)); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
-  .place { display:inline-block; background:var(--brand2); color:var(--brand); font-weight:800; font-size:20px; border-radius:10px; padding:4px 12px; margin-bottom:6px; }
-  .lead { margin:2px 0 12px; color:#33414f; }
-  label.f { display:block; font-size:13px; font-weight:700; color:var(--muted); margin:14px 0 4px; text-transform:uppercase; letter-spacing:.3px; }
+  /* the bar */
+  header { background:var(--navy); color:#fff; padding:calc(6px + env(safe-area-inset-top)) 24px 6px; position:sticky; top:0; z-index:20; }
+  .bar-in { max-width:1320px; margin:0 auto; min-height:56px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
+  header img { height:34px; width:auto; display:block; }
+  header h1 { font-size:18px; line-height:22px; font-weight:800; margin:0; }
+  header small { display:block; font-family:Helvetica, Arial, sans-serif; font-size:12.5px; font-weight:700; color:var(--pale); margin-top:1px; }
+  .tabs { margin-left:auto; }
+  .tabs div { display:flex; flex-wrap:wrap; gap:4px; }
+  .tabs button { background:transparent; border:0; color:#fff; font-weight:700; padding:8px 10px; border-radius:6px; min-height:40px; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  .tabs button:hover { background:rgba(255,255,255,.16); }
+  .tabs button.on, .tabs button.on:hover { background:#fff; color:var(--deep); }
+  .tabs .n { background:var(--orange); color:var(--deep); border-radius:999px; padding:0 8px; font-size:13.5px; line-height:20px; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px calc(60px + env(safe-area-inset-bottom)); }
+  main.wide { max-width:1320px; padding-left:24px; padding-right:24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 10px rgba(27,42,94,.08); padding:18px; }
+  /* the form */
+  .place { display:inline-block; background:var(--info); color:var(--deep); font-family:'Work Sans', Helvetica, Arial, sans-serif; font-weight:800; font-size:22px; line-height:28px; border-radius:8px; padding:6px 14px; margin-bottom:8px; }
+  .lead { margin:2px 0 12px; color:var(--soft); }
+  label.f { display:block; font-size:13.5px; line-height:18px; font-weight:700; color:var(--soft); margin:16px 0 5px; }
   label.f:first-child { margin-top:0; }
-  input[type=text], textarea { width:100%; font-size:17px; padding:12px; border-radius:12px; border:1.5px solid #b9c3ce; background:#fff; }
-  textarea { min-height:120px; resize:vertical; display:block; }
-  input[type=text]:focus, textarea:focus { outline:3px solid rgba(11,110,138,.25); border-color:var(--brand); }
+  input[type=text], input[type=password], textarea { width:100%; border:1px solid #c9c9c9; border-radius:8px; padding:0 12px; min-height:44px; background:#fff; font-size:15px; }
+  textarea { padding:10px 12px; min-height:110px; resize:vertical; display:block; line-height:22px; }
+  input:focus, textarea:focus { outline:2px solid var(--bright); outline-offset:0; border-color:var(--bright); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .chips button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 12px; font-size:14px; font-weight:600; color:#33414f; }
-  .chips button.on { border-color:var(--brand); background:var(--brand2); color:var(--brand); }
-  .seg { display:flex; gap:6px; }
-  .seg button { flex:1; padding:12px 4px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font-weight:700; font-size:15px; }
-  .seg button.on { border-color:var(--brand); background:var(--brand2); color:var(--brand); }
+  .chips button { font-size:13.5px; line-height:18px; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; color:var(--deep); }
+  .chips button:hover { border-color:var(--bright); }
+  .chips button.on { background:var(--bright); border-color:var(--bright); color:#fff; font-weight:700; }
   .photo { margin-top:14px; }
-  .photo .add { width:100%; padding:12px; border-radius:12px; border:1.5px dashed #9fb0bd; background:#fff; color:#33414f; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; }
-  .photo .add svg { width:22px; height:22px; color:var(--brand); }
-  .photo .got { display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:12px; padding:8px; }
-  .photo .got img { width:84px; height:64px; object-fit:cover; border-radius:8px; display:block; }
-  .photo .got span { flex:1; font-size:15px; color:#33414f; }
-  .photo .got button { border:0; background:#eef2f6; border-radius:10px; padding:9px 12px; font-weight:700; font-size:14px; }
-  .tick { display:flex; align-items:center; gap:12px; margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#fff; font-size:16px; }
-  .tick input { width:24px; height:24px; flex:0 0 auto; accent-color:var(--brand); margin:0; }
-  .send { width:100%; margin-top:16px; padding:15px; border:0; border-radius:14px; background:var(--brand); color:#fff; font-size:18px; font-weight:800; }
-  .send:disabled { opacity:.65; }
-  .send.quiet { background:#eef2f6; color:var(--text); font-weight:700; }
-  .msg { margin-top:12px; padding:10px 12px; border-radius:12px; font-size:15px; }
-  .msg.bad { background:var(--badbg); color:var(--bad); }
-  .urgent { margin:16px 4px 0; font-size:15px; color:var(--muted); text-align:center; }
-  .urgent a { color:var(--brand); font-weight:700; text-decoration:none; white-space:nowrap; }
-  .done { text-align:center; padding:28px 16px; }
-  .done .ok { width:76px; height:76px; border-radius:50%; background:var(--goodbg); color:var(--good); display:grid; place-items:center; margin:0 auto 14px; }
-  .done .ok svg { width:40px; height:40px; }
-  .done h2 { margin:0 0 6px; font-size:24px; }
-  .done p { margin:0 0 4px; color:#33414f; }
-  .done .ref { font-size:13px; color:var(--muted); margin-top:10px; }
-  .spin { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:sp .8s linear infinite; vertical-align:-3px; margin-right:8px; }
+  .photo .add { width:100%; min-height:44px; border:1px dashed #c9c9c9; border-radius:10px; background:transparent; color:var(--soft); font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .photo .add:hover { border-color:var(--bright); color:var(--bright); }
+  .photo .add svg { width:20px; height:20px; color:var(--bright); }
+  .photo .got { display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .photo .got img { width:84px; height:64px; object-fit:cover; border-radius:6px; display:block; }
+  .photo .got span { flex:1; color:var(--deep); font-weight:700; }
+  .photo .got button { border:1.5px solid var(--badink); color:var(--badink); background:#fff; border-radius:10px; min-height:38px; padding:0 12px; font-weight:700; }
+  .tick { display:flex; align-items:center; gap:12px; margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .tick input { width:22px; height:22px; flex:0 0 auto; accent-color:var(--bright); margin:0; }
+  /* the call to action, as the planner's */
+  .send { width:100%; margin-top:18px; font-family:'Work Sans', Helvetica, Arial, sans-serif; font-weight:800; font-size:16px; line-height:20px; letter-spacing:1.28px; text-transform:uppercase;
+    color:var(--deep); background:var(--orange); border:0; border-radius:8px; padding:14px 22px; box-shadow:0 4px 12px rgba(245,166,35,.35); }
+  .send:hover { background:var(--gold); }
+  .send:disabled { opacity:.45; box-shadow:none; cursor:default; }
+  .send.quiet { background:#fff; color:var(--bright); box-shadow:none; border:1.5px solid var(--bright); }
+  .msg { margin-top:12px; padding:10px 14px; border-radius:8px; border:1px solid transparent; }
+  .msg.bad { background:var(--badbg); color:var(--badink); border-color:var(--badline); font-weight:700; }
+  .msg.good { background:var(--okbg); color:var(--okink); font-weight:700; }
+  .urgent { margin:16px 4px 0; font-size:13.5px; color:var(--soft); text-align:center; }
+  .urgent a { color:var(--blue); font-weight:700; text-decoration:none; white-space:nowrap; }
+  .done { text-align:center; padding:28px 18px; }
+  .done .ok { width:72px; height:72px; border-radius:50%; background:var(--okbg); color:var(--okink); display:grid; place-items:center; margin:0 auto 14px; }
+  .done .ok svg { width:38px; height:38px; }
+  .done h2 { margin:0 0 6px; font-size:24px; line-height:30px; font-weight:800; color:var(--deep); }
+  .done p { margin:0 0 4px; color:var(--soft); }
+  .done .ref { display:inline-block; margin-top:10px; background:var(--info); color:var(--deep); border-radius:999px; padding:3px 12px; font-size:13.5px; font-weight:700; }
+  .spin { display:inline-block; width:16px; height:16px; border:3px solid rgba(22,36,79,.3); border-top-color:var(--deep); border-radius:50%; animation:sp .8s linear infinite; vertical-align:-3px; margin-right:8px; }
   @keyframes sp { to { transform:rotate(360deg); } }
-  .tabs { background:#fff; border-bottom:1px solid var(--line); }
-  .tabs div { max-width:960px; margin:0 auto; display:flex; gap:4px; padding:0 10px; overflow-x:auto; }
-  .tabs button { border:0; background:none; padding:13px 14px 11px; font-weight:700; font-size:15px; color:var(--muted); border-bottom:3px solid transparent; white-space:nowrap; }
-  .tabs button.on { color:var(--brand); border-bottom-color:var(--brand); }
-  .tabs .n { display:inline-block; min-width:20px; padding:0 6px; border-radius:999px; background:var(--brand2); color:var(--brand); font-size:12px; margin-left:6px; }
-  main.wide { max-width:960px; }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
-  .bar input[type=text] { flex:1 1 260px; width:auto; padding:10px 12px; font-size:16px; }
-  .bar .chips { margin:0; }
-  .bar .ghost, .ghost { border:1px solid var(--line); background:#fff; border-radius:10px; padding:9px 12px; font-weight:700; font-size:14px; color:#33414f; }
-  .rows { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
-  .row { display:grid; grid-template-columns:64px 120px 1fr 170px 150px; gap:10px; align-items:center; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:#fff; padding:11px 14px; font-size:15px; }
-  .row:first-child { border-top:0; }
-  .row:hover { background:#f6fafc; }
-  .row.head { background:#f2f5f7; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); cursor:default; }
-  .row .id { color:var(--muted); font-size:13px; }
-  .row .wh { font-weight:700; }
-  .row .wt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .wt small, .row .rp small { color:var(--muted); }
-  .row .rp { font-size:13px; color:#33414f; }
-  .st { display:inline-block; border-radius:999px; padding:3px 10px; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-  .st.new { background:#fdecc8; color:#8a5300; }
-  .st.alloc { background:var(--brand2); color:var(--brand); }
-  .st.fixed { background:var(--goodbg); color:var(--good); }
-  .st.withdrawn { background:#eceff2; color:var(--muted); }
-  .empty { padding:28px 16px; text-align:center; color:var(--muted); }
-  .more { padding:12px; text-align:center; color:var(--muted); font-size:14px; }
-  .one h2 { margin:0; font-size:22px; }
-  .one .top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:4px; }
-  .one .meta { color:var(--muted); font-size:14px; margin:4px 0 0; }
-  .one .sec { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
-  .one .sec h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); }
-  .one .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
-  .one .acts .send { width:auto; margin:0; padding:11px 18px; font-size:16px; }
-  .note { display:flex; gap:12px; padding:9px 0; border-top:1px solid #eef2f6; font-size:15px; }
-  .note:first-child { border-top:0; }
-  .note .w { flex:0 0 150px; color:var(--muted); font-size:13px; }
-  .note .t { flex:1; white-space:pre-wrap; }
-  .note img { width:120px; height:90px; object-fit:cover; border-radius:8px; display:block; margin-top:6px; }
-  .msg.good { background:var(--goodbg); color:var(--good); }
-  .pinbox { max-width:380px; margin:20px auto; }
-  .pinbox input { letter-spacing:4px; font-size:20px; text-align:center; }
-  @media (max-width:760px) { .row { grid-template-columns:56px 1fr; } .row .wt, .row .stc, .row .rp { grid-column:2; } .row.head { display:none; } .note { flex-direction:column; gap:2px; } .note .w { flex:none; } }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration:2.4s; } }
+  /* the History */
+  .bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:12px; }
+  .bar input[type=text] { flex:1 1 280px; width:auto; }
+  .bar .chips { margin:0; display:flex; flex-wrap:wrap; gap:0; border:1.5px solid var(--bright); border-radius:8px; overflow:hidden; }
+  .bar .chips button { border:0; border-left:1.5px solid var(--bright); border-radius:0; background:#fff; color:var(--bright); font-weight:700; font-size:14px; min-height:40px; padding:0 12px; }
+  .bar .chips button:first-child { border-left:0; }
+  .bar .chips button.on { background:var(--bright); color:#fff; }
+  .ghost { font-weight:700; border-radius:10px; padding:0 14px; min-height:44px; border:1.5px solid var(--bright); background:#fff; color:var(--bright); display:inline-flex; align-items:center; gap:6px; }
+  .ghost:hover { background:var(--info); }
+  .rows { background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 10px rgba(27,42,94,.08); padding:6px 18px; overflow:hidden; }
+  .row { display:grid; grid-template-columns:70px 130px 1fr 190px 140px; gap:12px; align-items:center; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:#fff; padding:10px 0; }
+  .row:last-child { border-bottom:0; }
+  button.row:hover { background:var(--info); box-shadow:-18px 0 0 var(--info), 18px 0 0 var(--info); }
+  .row.head { font-size:13.5px; line-height:18px; font-weight:700; color:var(--soft); cursor:default; padding:8px 0; }
+  .row .id { color:var(--soft); font-size:13.5px; }
+  .row .wh { font-family:'Work Sans', Helvetica, Arial, sans-serif; font-weight:800; color:var(--deep); }
+  .row .wt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .wt small, .row .rp small { color:var(--soft); font-size:13px; }
+  .row .rp { font-size:13.5px; line-height:18px; }
+  .st { display:inline-block; border-radius:999px; padding:3px 10px; font-size:13.5px; line-height:18px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .st.new { background:var(--warnbg); color:var(--warnink); box-shadow:inset 0 0 0 1px var(--warnline); }
+  .st.alloc { background:var(--pale); color:var(--deep); }
+  .st.fixed { background:var(--okbg); color:var(--okink); }
+  .st.withdrawn { background:#e0e0e0; color:#4a4a4a; }
+  .st.sending { background:var(--info); color:var(--bright); }
+  .empty { padding:24px 0; text-align:center; color:var(--soft); }
+  .more { padding:12px 0 6px; text-align:center; color:var(--soft); font-size:13.5px; }
+  /* one repair */
+  .one { padding:0; overflow:hidden; }
+  .one .top { background:var(--deep); color:#fff; padding:18px 18px 16px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .one .top h2 { margin:0; font-size:28px; line-height:34px; font-weight:800; color:#fff; }
+  .one .top .meta { color:var(--pale) !important; font-weight:700; }
+  .one .top .st.new { box-shadow:none; }
+  .card.one > .meta { margin:12px 18px 0; }
+  .card.one > .msg, .card.one > label.f, .card.one > input { margin-left:18px; margin-right:18px; width:calc(100% - 36px); }
+  .one .meta { color:var(--soft); font-size:13.5px; line-height:18px; margin:4px 0 0; }
+  .one .sec { margin:16px 18px 0; padding:14px 0 18px; border-top:1px solid var(--line); }
+  .one .sec:last-child { padding-bottom:20px; }
+  .one .sec h3 { margin:0 0 6px; font-size:17px; line-height:24px; font-weight:700; color:var(--deep); }
+  .one .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .one .acts .send { width:auto; margin:0; font-family:Helvetica, Arial, sans-serif; letter-spacing:0; text-transform:none; font-size:15px; font-weight:700; border-radius:10px; padding:0 18px; min-height:44px;
+    background:var(--bright); color:#fff; box-shadow:none; }
+  .one .acts .send:hover { background:var(--blue); }
+  .one .acts .send.quiet { background:#fff; color:var(--badink); border:1.5px solid var(--badink); }
+  .one .acts .send.quiet:hover { background:var(--badbg); }
+  .note { display:flex; gap:14px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .note:last-of-type { border-bottom:0; }
+  .note .w { flex:0 0 150px; color:var(--soft); font-size:13.5px; line-height:18px; }
+  .note .t { flex:1; white-space:pre-wrap; }
+  .note img { width:120px; height:90px; object-fit:cover; border-radius:6px; display:block; margin-top:6px; }
+  .pinbox { max-width:400px; margin:6vh auto 0; }
+  .pinbox input { letter-spacing:4px; font-size:20px; text-align:center; }
+  @media (max-width:760px) {
+    header { position:static; padding:6px 12px; }
+    .tabs { margin-left:0; width:100%; }
+    main.wide { padding-left:12px; padding-right:12px; }
+    .row { grid-template-columns:60px 1fr; } .row .wt, .row .stc, .row .rp { grid-column:2; } .row.head { display:none; }
+    .note { flex-direction:column; gap:2px; } .note .w { flex:none; }
+  }
 </style>
 </head>
 <body>
-<header><img alt="Surf Leisure Resort" src="data:image/png;base64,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"><h1 id="title">Something need fixing?<small id="sub">Surf Leisure Resort</small></h1></header>
-<nav class="tabs" id="tabs" hidden></nav>
+<header><div class="bar-in"><img alt="Surf Leisure Resort" src="data:image/png;base64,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"><h1 id="title">Something need fixing?<small id="sub">Surf Leisure Resort</small></h1><nav class="tabs" id="tabs" hidden></nav></div></header>
 <main id="main"></main>
 <script>
 'use strict';
@@ -202,8 +239,9 @@ function readPhoto(file, cb) {
 /* ---------------- the page ---------------- */
 function render() {
   var m = $('main');
-  if (M.staff && S.view !== 'dead') { tabsHtml(); if (H.tab !== 'form') { m.className = 'wide'; return renderDesk(); } }
+  if (M.staff && S.view !== 'dead') { tabsHtml(); if (H.tab !== 'form') { m.className = 'wide'; renderDesk(); return outLine(); } }
   m.className = '';
+  if (M.staff) setTimeout(outLine, 0);
   $('sub').textContent = M.staff ? 'Staff report' : 'Surf Leisure Resort';
   $('title').firstChild.nodeValue = M.staff ? 'Report a repair' : 'Something need fixing?';
   if (!M.staff && !M.p && (!M.u || !M.k)) S.view = 'nocode';
@@ -215,9 +253,9 @@ function render() {
   }
   if (S.view === 'done') {
     m.innerHTML = '<div class="card done" role="status"><div class="ok">' + ICON.ok + '</div>'
-      + (M.staff ? '<h2>Sent</h2><p>It is on the Repairs list now.</p>'
+      + (M.staff ? '<h2>Sent</h2><p>It goes on the maintenance team\'s list under New.</p>'
         : '<h2>Thank you</h2><p>Our maintenance team has your message.</p>' + (S.replied ? '<p>We will let you know when it is fixed.</p>' : ''))
-      + (S.ref ? '<div class="ref">Reference ' + esc(S.ref) + '</div>' : '')
+      + (S.ref ? '<div class="ref">Reference ' + esc(S.ref) + '</div>' : M.staff && S.sentN && outHas(S.sentN) ? '<div class="ref" id="sendingRef">Saving to the maintenance list…</div>' : '')
       + '<button class="send' + (M.staff ? '' : ' quiet') + '" id="again">' + (M.staff ? 'Report another' : 'Report something else') + '</button></div>'
       + (M.staff ? '' : urgentHtml());
     $('again').onclick = function () { S.view = 'form'; render(); var w = $('what'); if (w && M.staff) $('where').focus(); };
@@ -299,6 +337,17 @@ function send() {
   if (S.photo) body.file = S.photo;
   if (!S.nonce) S.nonce = newNonce();   // the same one on a second try, so a slow first try is never saved twice
   body.n = S.nonce;
+  if (M.staff) {   // 1.6: no waiting. Sent now; the outbox gets it to the app.
+    if (body.where && !/^\d/.test(body.where)) {
+      var rp = recentPlaces().filter(function (p) { return p !== body.where; }); rp.unshift(body.where); put('wslrFix.places', JSON.stringify(rp.slice(0, 4)));
+    }
+    OUT.push({ body: body, at: Date.now() }); saveOut();
+    S.ref = ''; S.sentN = body.n; S.view = 'done'; S.what = ''; S.where = ''; S.photo = null; S.urgency = 'This week'; S.nonce = ''; S.err = '';
+    try { sessionStorage.removeItem(draftKey()); } catch (e2) { /* ignore */ }
+    render(); window.scrollTo(0, 0);
+    flush();
+    return;
+  }
   S.busy = true; S.err = ''; render();
   post(body, function (e, d) {
     if (e) return fail(e === 'slow' ? 'That is taking a long time. Check your signal and press Send again.' : 'That did not send. Check your signal or Wi-Fi and press Send again.' + (M.staff ? '' : ' Or call reception on ' + RECEPTION + '.'));
@@ -314,6 +363,61 @@ function send() {
   });
 }
 
+/* ---------------- 1.6: the outbox (staff page): Send never waits ---------------- */
+var OUT = [], OUT_BUSY = false, OUT_TIMER = 0, REFUSED = [];
+try { OUT = JSON.parse(get('wslrFix.outbox') || '[]') || []; } catch (e) { OUT = []; }
+function saveOut() {
+  try { localStorage.setItem('wslrFix.outbox', JSON.stringify(OUT)); }
+  catch (e) {   // a big photo may not fit: keep it without the photo on disk (it still goes from memory while the page is open)
+    try { localStorage.setItem('wslrFix.outbox', JSON.stringify(OUT.map(function (o) { var b = Object.assign({}, o.body); delete b.file; return { body: b, at: o.at }; }))); } catch (e2) { /* ignore */ }
+  }
+}
+function outHas(n) { return OUT.some(function (o) { return o.body.n === n; }); }
+function outLine() {
+  var m = $('main'); if (!m) return;
+  var old = $('outLine'); if (old) old.remove();
+  if (!OUT.length && !REFUSED.length) return;
+  var d = document.createElement('div'); d.id = 'outLine';
+  d.innerHTML = (OUT.length ? '<div class="msg" style="margin:0 0 12px;background:var(--info);color:var(--deep);font-weight:700">' + (OUT_BUSY ? '<span class="spin"></span>' : '')
+      + (OUT.length === 1 ? '1 repair is' : OUT.length + ' repairs are') + ' still going to the maintenance list. ' + (OUT_TIMER ? 'No internet just now: it keeps trying by itself.' : '') + '</div>' : '')
+    + REFUSED.map(function (r, i) {
+      return '<div class="msg bad" style="margin:0 0 12px">Not sent: ' + esc(r.body.where) + ', "' + esc(String(r.body.what).slice(0, 60)) + '". ' + esc(r.why)
+        + ' <button type="button" class="ghost" data-back="' + i + '" style="min-height:34px;margin-left:6px">Put it back in the form</button></div>';
+    }).join('');
+  m.insertBefore(d, m.firstChild);
+  Array.prototype.forEach.call(d.querySelectorAll('[data-back]'), function (b) {
+    b.onclick = function () {
+      var r = REFUSED.splice(Number(b.getAttribute('data-back')), 1)[0];
+      S.what = r.body.what; S.where = r.body.where; S.photo = r.body.file || null; S.nonce = ''; S.view = 'form'; S.err = r.why; H.tab = 'form'; H.one = null;
+      render(); window.scrollTo(0, 0);
+    };
+  });
+}
+function flush() {
+  if (OUT_BUSY || !OUT.length) return outLine();
+  clearTimeout(OUT_TIMER); OUT_TIMER = 0;
+  OUT_BUSY = true; outLine();
+  var item = OUT[0];
+  post(item.body, function (e, d) {
+    OUT_BUSY = false;
+    if (e) { OUT_TIMER = setTimeout(flush, 15000); return outLine(); }   // no internet: try again soon
+    OUT = OUT.filter(function (o) { return o !== item; }); saveOut();
+    if (d.ok) {
+      if (d.data && d.data.k) { addMine(d.data.id, d.data.k); H.mine = null; }
+      if (S.view === 'done' && S.sentN === item.body.n) { S.ref = (d.data && d.data.id) || ''; if (H.tab === 'form') render(); }
+      else if (H.tab === 'mine' && !H.one) load();
+    } else {
+      REFUSED.push({ body: item.body, why: d.error || 'The maintenance list did not take it.' });
+      if (S.view === 'done' && S.sentN === item.body.n) { S.sentN = ''; }
+    }
+    if (H.tab === 'form' || H.tab === 'mine') { if (H.tab === 'form' && S.view === 'done') render(); }
+    tabsHtml();
+    outLine();
+    flush();
+  });
+}
+window.addEventListener('online', flush);
+
 /* ---------------- 1.5: the History (staff page only) ---------------- */
 function mineKeys() { try { var a = JSON.parse(get('wslrFix.mine') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function addMine(id, k) { var a = mineKeys().filter(function (x) { return x.id !== id; }); a.unshift({ id: id, k: k }); put('wslrFix.mine', JSON.stringify(a.slice(0, 300))); }
@@ -321,7 +425,7 @@ function keyOf(id) { var x = mineKeys().filter(function (y) { return y.id === id
 function pin() { return get('wslrFix.pin'); }
 function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); } catch (e) { /* ignore */ } H.all = null; }
 function tabsHtml() {
-  var t = $('tabs'), n = mineKeys().length;
+  var t = $('tabs'), n = mineKeys().length + OUT.length;
   t.hidden = false;
   t.innerHTML = '<div>' + [['form', 'Report a repair'], ['mine', 'Sent from this computer' + (n ? '<span class="n">' + n + '</span>' : '')], ['all', 'All repairs']]
     .map(function (x) { return '<button type="button" data-tab="' + x[0] + '"' + (H.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
@@ -367,6 +471,7 @@ var SHOW = [['open', 'Not fixed yet'], ['new', 'New'], ['alloc', 'Allocated'], [
 function shown(list) {
   var f = H.show[H.tab], q = H.q.trim().toLowerCase();
   return list.filter(function (r) {
+    if (r.state === 'sending') return true;
     if (f === 'open' ? !(r.state === 'new' || r.state === 'alloc') : f !== 'all' && r.state !== f) return false;
     if (!q) return true;
     var hay = [r.id, r.where, r.what, r.reportedBy, r.allocated, r.done].join(' ').toLowerCase();
@@ -386,6 +491,9 @@ function renderDesk() {
     return;
   }
   var data = H.tab === 'mine' ? H.mine : H.all, list = data ? data.repairs : null;
+  if (H.tab === 'mine' && list) list = OUT.map(function (o) {   // 1.6: not on the list yet
+    return { id: '', where: o.body.where, what: o.body.what, state: 'sending', reportedBy: o.body.who, reported: '', notes: 0 };
+  }).concat(list);
   var h = '<div class="bar"><input type="text" id="q" placeholder="Search: cabin, words, name or R number" value="' + esc(H.q) + '">'
     + '<button type="button" class="ghost" id="reload">Refresh</button>'
     + (H.tab === 'all' ? '<button type="button" class="ghost" id="forget">Forget the PIN</button>' : '') + '</div>'
@@ -404,11 +512,12 @@ function renderDesk() {
 function listHtml(list) {
   var box = $('list');
   if (!list) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.busy ? 'Loading…' : '') + '</div></div>'; return; }
-  if (H.tab === 'mine' && !mineKeys().length) { box.innerHTML = '<div class="rows"><div class="empty">Nothing has been sent from this computer yet. Repairs sent from the Report a repair tab will show here.</div></div>'; return; }
+  if (H.tab === 'mine' && !mineKeys().length && !OUT.length) { box.innerHTML = '<div class="rows"><div class="empty">Nothing has been sent from this computer yet. Repairs sent from the Report a repair tab will show here.</div></div>'; return; }
   var rows = shown(list);
   if (!rows.length) { box.innerHTML = '<div class="rows"><div class="empty">' + (H.q.trim() ? 'Nothing matches that search.' : 'None here.') + '</div></div>'; return; }
   box.innerHTML = '<div class="rows"><div class="row head"><span>Ref</span><span>Where</span><span>What</span><span>Status</span><span>Reported</span></div>'
     + rows.slice(0, H.limit).map(function (r) {
+      if (r.state === 'sending') return '<div class="row"><span class="id">…</span><span class="wh">' + esc(r.where) + '</span><span class="wt">' + esc(r.what) + '</span><span class="stc"><span class="st sending">Sending…</span></span><span class="rp">just now<br><small>' + esc(r.reportedBy) + '</small></span></div>';
       return '<button type="button" class="row" data-id="' + esc(r.id) + '"><span class="id">' + esc(r.id) + '</span><span class="wh">' + esc(r.where || '—') + '</span>'
         + '<span class="wt">' + esc(r.what) + (r.notes > 1 ? ' <small>· ' + r.notes + ' notes</small>' : '') + '</span><span class="stc">' + stHtml(r) + '</span>'
         + '<span class="rp">' + when(r.reported) + '<br><small>' + esc(r.reportedBy) + '</small></span></button>';
@@ -442,7 +551,7 @@ function renderOne() {
     + '<label class="f" for="eWhat">What needs fixing?</label><textarea id="eWhat" maxlength="300" style="min-height:80px">' + esc(r.what) + '</textarea>'
     + '<div class="acts"><button class="send" id="eSave"' + (H.busy ? ' disabled' : '') + '>Save changes</button></div></div>';
   h += '<div class="sec"><h3>Notes</h3>' + (o.notes ? (o.notes.length ? o.notes.map(function (n) {
-    return '<div class="note"><div class="w">' + when(n.at) + '<br>' + esc(n.who) + '</div><div class="t">' + esc(n.text || (n.file ? 'Photo' : '')) + (n.thumb ? '<img alt="Photo" src="' + esc(n.thumb) + '">' : '') + '</div></div>';
+    return '<div class="note"><div class="w">' + (n.sending ? 'Saving…' : when(n.at)) + '<br>' + esc(n.who) + '</div><div class="t">' + esc(n.text || (n.file ? 'Photo' : '')) + (n.thumb ? '<img alt="Photo" src="' + esc(n.thumb) + '">' : '') + '</div></div>';
   }).join('') : '<p class="meta">No notes yet.</p>') : '<p class="meta">Loading…</p>')
     + '<label class="f" for="nText">Add a note</label><textarea id="nText" maxlength="2000" style="min-height:70px" placeholder="e.g. Guest says it only happens at night"></textarea>'
     + '<div class="photo" id="nPhotoBox">' + notePhotoHtml() + '</div><input type="file" id="nFile" accept="image/*" hidden>'
@@ -467,10 +576,26 @@ function renderOne() {
     });
   };
   $('eSave').onclick = function () { change({ op: 'edit', where: $('eWhere').value.trim(), what: $('eWhat').value.trim() }, 'Saved. The maintenance team sees the change, with the old words on its notes.'); };
-  $('nAdd').onclick = function () {
-    var t = $('nText').value.trim();
-    if (!t && !H.notePhoto) { H.oneErr = 'Write a note or add a photo.'; return render(); }
-    change(Object.assign({ op: 'note', text: t }, H.notePhoto ? { file: H.notePhoto } : {}), 'Note added.');
+  $('nAdd').onclick = function () {   // 1.6: the note shows at once; it is taken back only if the app refuses it
+    var t = $('nText').value.trim(), ph = H.notePhoto, who = nameOf();
+    if (!t && !ph) { H.oneErr = 'Write a note or add a photo.'; return render(); }
+    if (!who) { H.oneErr = 'Type your name first.'; return render(); }
+    var temp = { at: '', who: who, text: t, thumb: ph ? ph.thumb : '', file: ph ? 1 : 0, sending: true }, id = r.id;
+    (H.one.notes = H.one.notes || []).push(temp); H.notePhoto = null; H.oneErr = ''; H.oneOk = ''; render();
+    var body = Object.assign({ op: 'note', id: id, who: who, text: t }, ph ? { file: ph } : {}, auth(id)), tries = 0;
+    var go = function () {
+      desk(body, function (e, d) {
+        if (e && ++tries < 20) return setTimeout(go, 15000);   // no internet: keep trying
+        var here = H.one && H.one.repair.id === id;
+        if (e || !d.ok) {
+          if (here) { H.one.notes = H.one.notes.filter(function (n) { return n !== temp; }); H.oneErr = 'That note did not save: ' + (e || d.error); render(); if ($('nText')) $('nText').value = t; H.notePhoto = ph; }
+          return;
+        }
+        if (here) { H.one = d.data; render(); }
+        patchList(d.data.repair);
+      });
+    };
+    go();
   };
   if ($('wGo')) $('wGo').onclick = function () { change({ op: 'withdraw', why: $('wWhy').value.trim() }, 'Withdrawn. It is closed on the maintenance list.'); };
   wireNotePhoto();
@@ -494,6 +619,7 @@ function patchList(r) {
   [H.all].forEach(function (d) { if (!d) return; d.repairs.forEach(function (x, i) { if (x.id === r.id) { r.notes = x.notes + 1; d.repairs[i] = r; } }); });
 }
 
+if (M.staff && OUT.length) setTimeout(flush, 500);   // 1.6: anything not sent last time
 // start: bring back anything typed before a reload, then ask the app whether this code is still good
 try { var d0 = JSON.parse(sessionStorage.getItem(draftKey()) || 'null'); if (d0) { S.what = d0.what || ''; S.where = d0.where || ''; } } catch (e) { /* ignore */ }
 render();
