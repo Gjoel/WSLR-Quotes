@@ -8,6 +8,9 @@
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
   WSLR report page 1.6 (16 Dec 2026), for Maintenance View 1.17.
+  1.7 (Joel 16 Dec 2026): a photo on a repair's notes opens full size (click it); other files open in a new tab.
+  Phones: the tabs are a bar along the bottom, each repair in a list is a small card (place and status, what,
+  then ref, time and name), the filters scroll sideways in one line, and boxes are 16px so iPhones do not zoom in.
   1.6 (Joel 16 Dec 2026): the Kitchen planner's look (navy bar with the tabs in it, grey page, white cards, orange Send).
   Also no waiting on Send (staff page): the report goes into an outbox on this computer (wslrFix.outbox), the page says
   Sent at once and the outbox sends in the background, trying again every 15 seconds (and next time the page opens)
@@ -149,14 +152,67 @@
   .note .w { flex:0 0 150px; color:var(--soft); font-size:13.5px; line-height:18px; }
   .note .t { flex:1; white-space:pre-wrap; }
   .note img { width:120px; height:90px; object-fit:cover; border-radius:6px; display:block; margin-top:6px; }
+  .note .ph { position:relative; display:block; border:0; padding:0; background:none; margin-top:6px; border-radius:6px; }
+  .note .ph img { margin:0; width:160px; height:120px; }
+  .note .ph span { position:absolute; right:6px; bottom:6px; background:rgba(22,36,79,.85); color:#fff; font-size:12.5px; font-weight:700; border-radius:999px; padding:1px 9px; }
+  .note .ph:hover img { outline:3px solid var(--bright); }
+  .lay { position:fixed; inset:0; z-index:50; background:rgba(16,24,52,.88); display:flex; align-items:center; justify-content:center; padding:24px; }
+  .lay-in { display:flex; flex-direction:column; align-items:center; gap:12px; max-width:100%; max-height:100%; }
+  .lay-in img { max-width:min(1200px, 92vw); max-height:80vh; object-fit:contain; border-radius:8px; background:#fff; display:block; }
+  .lay-msg { color:#fff; font-weight:700; }
+  .lay-bar { display:flex; gap:8px; }
+  .lay-bar a { text-decoration:none; }
+  .tabs .sh { display:none; }
   .pinbox { max-width:400px; margin:6vh auto 0; }
   .pinbox input { letter-spacing:4px; font-size:20px; text-align:center; }
   @media (max-width:760px) {
-    header { position:static; padding:6px 12px; }
-    .tabs { margin-left:0; width:100%; }
+    /* 1.7: phones */
+    body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+    header { position:sticky; padding:4px 14px; }
+    .bar-in { min-height:50px; }
+    header img { height:30px; }
+    header h1 { font-size:17px; }
+    /* the tabs: a bar along the bottom */
+    .tabs { position:fixed; left:0; right:0; bottom:0; z-index:30; margin:0; background:#fff; border-top:1px solid var(--line);
+      box-shadow:0 -2px 10px rgba(27,42,94,.08); padding-bottom:env(safe-area-inset-bottom); }
+    .tabs div { display:grid; grid-template-columns:repeat(3, 1fr); gap:0; }
+    .tabs button, .tabs button:hover { color:var(--soft); background:#fff; border-radius:0; min-height:58px; justify-content:center; text-align:center; font-size:14px; line-height:17px; padding:6px 4px;
+      border-top:3px solid transparent; flex-wrap:wrap; gap:4px; white-space:normal; }
+    .tabs button.on, .tabs button.on:hover { color:var(--bright); background:var(--info); border-top-color:var(--bright); }
+    .tabs .lg { display:none; } .tabs .sh { display:inline; }
+    main { padding:14px 12px 24px; }
     main.wide { padding-left:12px; padding-right:12px; }
-    .row { grid-template-columns:60px 1fr; } .row .wt, .row .stc, .row .rp { grid-column:2; } .row.head { display:none; }
+    .card { padding:16px 14px; }
+    input[type=text], input[type=password], textarea { font-size:16px; }   /* iPhones zoom in on anything smaller */
+    .chips button { font-size:14px; padding:7px 12px; }
+    /* the lists */
+    .bar { gap:8px; margin-bottom:10px; }
+    .bar input[type=text] { flex:1 1 0; min-width:0; }
+    .bar > .chips { flex-wrap:nowrap; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .bar > .chips::-webkit-scrollbar { display:none; }
+    .bar .chips button { white-space:nowrap; flex:0 0 auto; }
+    .rows { padding:0 14px; }
+    .row { grid-template-columns:1fr auto; grid-template-areas:"wh st" "wt wt" "id rp"; gap:3px 10px; padding:12px 0; }
+    .row.head { display:none; }
+    .row .wh { grid-area:wh; font-size:17px; }
+    .row .stc { grid-area:st; justify-self:end; max-width:170px; }
+    .row .wt { grid-area:wt; white-space:normal; }
+    .row .id { grid-area:id; font-size:13px; }
+    .row .rp { grid-area:rp; justify-self:end; font-size:13px; color:var(--soft); }
+    .row .rp br { display:none; }
+    .row .rp small::before { content:'· '; }
+    button.row:hover { box-shadow:-14px 0 0 var(--info), 14px 0 0 var(--info); }
+    /* one repair */
+    .one .top { padding:14px; }
+    .one .top h2 { font-size:24px; line-height:30px; }
+    .card.one > .meta { margin:10px 14px 0; }
+    .card.one > .msg, .card.one > label.f, .card.one > input { margin-left:14px; margin-right:14px; width:calc(100% - 28px); }
+    .one .sec { margin:14px 14px 0; }
+    .one .acts .send { flex:1 1 auto; }
     .note { flex-direction:column; gap:2px; } .note .w { flex:none; }
+    .note .ph img { width:100%; max-width:320px; height:auto; aspect-ratio:4/3; }
+    .lay { padding:12px; }
+    .lay-in img { max-width:96vw; max-height:78vh; }
   }
 </style>
 </head>
@@ -427,7 +483,8 @@ function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); } catch (e)
 function tabsHtml() {
   var t = $('tabs'), n = mineKeys().length + OUT.length;
   t.hidden = false;
-  t.innerHTML = '<div>' + [['form', 'Report a repair'], ['mine', 'Sent from this computer' + (n ? '<span class="n">' + n + '</span>' : '')], ['all', 'All repairs']]
+  t.innerHTML = '<div>' + [['form', '<span class="lg">Report a repair</span><span class="sh">Report</span>'],
+    ['mine', '<span class="lg">Sent from this computer</span><span class="sh">Sent from here</span>' + (n ? '<span class="n">' + n + '</span>' : '')], ['all', 'All repairs']]
     .map(function (x) { return '<button type="button" data-tab="' + x[0] + '"' + (H.tab === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
   Array.prototype.forEach.call(t.querySelectorAll('button'), function (b) {
     b.onclick = function () { if (H.tab === 'form') keep(); H.tab = b.getAttribute('data-tab'); H.one = null; H.err = ''; H.q = ''; H.limit = 200; render(); window.scrollTo(0, 0); load(); };
@@ -551,7 +608,10 @@ function renderOne() {
     + '<label class="f" for="eWhat">What needs fixing?</label><textarea id="eWhat" maxlength="300" style="min-height:80px">' + esc(r.what) + '</textarea>'
     + '<div class="acts"><button class="send" id="eSave"' + (H.busy ? ' disabled' : '') + '>Save changes</button></div></div>';
   h += '<div class="sec"><h3>Notes</h3>' + (o.notes ? (o.notes.length ? o.notes.map(function (n) {
-    return '<div class="note"><div class="w">' + (n.sending ? 'Saving…' : when(n.at)) + '<br>' + esc(n.who) + '</div><div class="t">' + esc(n.text || (n.file ? 'Photo' : '')) + (n.thumb ? '<img alt="Photo" src="' + esc(n.thumb) + '">' : '') + '</div></div>';
+    return '<div class="note"><div class="w">' + (n.sending ? 'Saving…' : when(n.at)) + '<br>' + esc(n.who) + '</div><div class="t">' + esc(n.text || (n.file ? (/^image\//.test(n.mime || 'image/') ? 'Photo' : 'File: ' + (n.fileName || '')) : ''))
+      + (n.fileId ? (n.thumb ? '<button type="button" class="ph" data-file="' + esc(n.fileId) + '" title="Open the photo"><img alt="Photo" src="' + esc(n.thumb) + '"><span>Open</span></button>'
+        : '<br><button type="button" class="ghost" data-file="' + esc(n.fileId) + '" style="min-height:34px;margin-top:6px">' + (/^image\//.test(n.mime || '') ? 'Open photo' : 'Open file') + '</button>')
+        : n.thumb ? '<img alt="Photo" src="' + esc(n.thumb) + '">' : '') + '</div></div>';
   }).join('') : '<p class="meta">No notes yet.</p>') : '<p class="meta">Loading…</p>')
     + '<label class="f" for="nText">Add a note</label><textarea id="nText" maxlength="2000" style="min-height:70px" placeholder="e.g. Guest says it only happens at night"></textarea>'
     + '<div class="photo" id="nPhotoBox">' + notePhotoHtml() + '</div><input type="file" id="nFile" accept="image/*" hidden>'
@@ -599,12 +659,32 @@ function renderOne() {
   };
   if ($('wGo')) $('wGo').onclick = function () { change({ op: 'withdraw', why: $('wWhy').value.trim() }, 'Withdrawn. It is closed on the maintenance list.'); };
   wireNotePhoto();
+  Array.prototype.forEach.call(document.querySelectorAll('[data-file]'), function (b) { b.onclick = function () { openFile(r.id, b.getAttribute('data-file')); }; });
   $('nFile').onchange = function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f) return;
     var t = $('nText').value;
     readPhoto(f, function (p) { if (p && p.error) { H.oneErr = p.error; H.notePhoto = null; } else { H.notePhoto = p; H.oneErr = ''; } render(); $('nText').value = t; });
   };
+}
+// 1.7: a photo full size over the page (a click or Esc closes it); a PDF or document opens in a new tab
+function openFile(id, fileId) {
+  var lay = document.createElement('div'); lay.className = 'lay';
+  lay.innerHTML = '<div class="lay-in"><div class="lay-msg"><span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span>Opening the photo…</div></div>';
+  document.body.appendChild(lay);
+  var shut = function () { lay.remove(); document.removeEventListener('keydown', esc1); };
+  var esc1 = function (e) { if (e.key === 'Escape') shut(); };
+  document.addEventListener('keydown', esc1);
+  lay.onclick = function (e) { if (e.target === lay || e.target.closest('.lay-x')) shut(); };
+  desk(Object.assign({ op: 'photo', id: id, fileId: fileId }, auth(id)), function (e, d) {
+    if (!lay.isConnected) return;
+    if (e || !d.ok) { lay.querySelector('.lay-in').innerHTML = '<div class="lay-msg">' + esc(e || d.error || 'That photo did not open.') + '</div><button type="button" class="ghost lay-x">Close</button>'; return; }
+    var bin = atob(d.data.data), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u8], { type: d.data.mime || 'application/octet-stream' }));
+    if (!/^image\//.test(d.data.mime || '')) { shut(); window.open(url, '_blank'); return; }
+    lay.querySelector('.lay-in').innerHTML = '<img alt="Photo" src="' + url + '"><div class="lay-bar"><a class="ghost" href="' + url + '" download="' + esc(d.data.name || 'photo.jpg') + '">Save a copy</a><button type="button" class="ghost lay-x">Close</button></div>';
+  });
 }
 function notePhotoHtml() {
   return H.notePhoto ? '<div class="got"><img alt="Your photo" src="' + esc(H.notePhoto.thumb) + '"><span>Photo added</span><button type="button" id="nNo">Remove</button></div>'
