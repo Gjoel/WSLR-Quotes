@@ -7,7 +7,8 @@
 <meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.20 (17 Dec 2026), for Maintenance View 1.20.
+  WSLR report page 1.20.1 (17 Dec 2026), for Maintenance View 1.20.1.
+  1.20.1: the name in the box never stops a text (Joel gave himself a job and was not texted).
   1.20 (Joel 17 Dec 2026): Withdraw is a button at the top of every repair that is open, with the PIN also when somebody
   has it already (they are texted that it is not needed). Settings > Texts sent has every text that went out.
   1.9.2 (Joel 17 Dec 2026): Settings opens with the same PIN as the repairs list, so a signed-in computer is not asked again.
@@ -390,9 +391,9 @@ function wireNames(id, many, cb) {
   }; });
 }
 function namesOn(id) { return $(id) ? Array.prototype.map.call($(id).querySelectorAll('.on'), function (b) { return b.getAttribute('data-n'); }) : []; }
-function jobHint(to) { var t = opts().texts, aw = opts().away || {}; return to && to in aw ? to + ' is on leave' + (aw[to] ? ', back ' + dayOf(aw[to]) : '') + '.' + (t ? ' No text goes to them.' : '') : !t || !to ? '' : to.toLowerCase() === actor().toLowerCase() ? '' : t.jobs.indexOf(to) >= 0 ? to + ' gets a text about it.' : to + ' is not set up for texts.'; }
+function jobHint(to) { var t = opts().texts, aw = opts().away || {}; return to && to in aw ? to + ' is on leave' + (aw[to] ? ', back ' + dayOf(aw[to]) : '') + '.' + (t ? ' No text goes to them.' : '') : !t || !to ? '' : t.jobs.indexOf(to) >= 0 ? to + ' gets a text about it.' : to + ' is not set up for texts.'; }
 function dayOf(iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; }
-function tellNames() { var t = opts().texts; return t ? t.tell.filter(function (n) { return n.toLowerCase() !== actor().toLowerCase(); }) : []; }
+function tellNames() { var t = opts().texts; return t ? t.tell.slice() : []; }
 function tellDone(tell) { var t = opts().texts; return !!t && tell.every(function (n) { return t.priority.indexOf(n) >= 0; }); }   // Priority texts them anyway
 function priHint() { var t = opts().texts; return t && t.priority.length ? 'Texts ' + andList(t.priority) + ' straight away.' : 'Goes to the top of the maintenance team\'s list.'; }
 function extraHtml() {
