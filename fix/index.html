@@ -7,7 +7,9 @@
 <meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.9.2 (17 Dec 2026), for Maintenance View 1.19.2.
+  WSLR report page 1.20 (17 Dec 2026), for Maintenance View 1.20.
+  1.20 (Joel 17 Dec 2026): Withdraw is a button at the top of every repair that is open, with the PIN also when somebody
+  has it already (they are texted that it is not needed). Settings > Texts sent has every text that went out.
   1.9.2 (Joel 17 Dec 2026): Settings opens with the same PIN as the repairs list, so a signed-in computer is not asked again.
   1.9 (Joel 17 Dec 2026): the staff page is ONE page, the repairs list, with an Add maintenance button. No tabs.
   With the PIN it lists every repair; without it, the ones sent from this computer, and anybody can still add one.
@@ -156,6 +158,7 @@
   .one .acts .send:hover { background:var(--blue); }
   .one .acts .send.quiet { background:#fff; color:var(--badink); border:1.5px solid var(--badink); }
   .one .acts .send.quiet:hover { background:var(--badbg); }
+  .ghost.red { border-color:var(--badink); color:var(--badink); margin-left:auto; } .ghost.red:hover { background:var(--badbg); }   /* 1.20 */
   .note { display:flex; gap:14px; padding:8px 0; border-bottom:1px solid var(--line); }
   .note:last-of-type { border-bottom:0; }
   .note .w { flex:0 0 150px; color:var(--soft); font-size:13.5px; line-height:18px; }
@@ -629,7 +632,7 @@ function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function
    because the computer has none is not kept. */
 var MGR = null, SET = null, GETS = [['all', 'All'], ['own', 'Own jobs'], ['none', 'None']];
 function mgrAuth() { return MGR || (pin() ? { pin: pin(), pass: get('wslrFix.pass') } : null); }
-function goSettings() { H.tab = 'settings'; H.one = null; H.ok = ''; H.setErr = ''; H.setOk = ''; H.person = null; SET = null; render(); window.scrollTo(0, 0); if (mgrAuth()) settings({ op: 'texts' }, ''); else $('mPin').focus(); }
+function goSettings() { H.tab = 'settings'; H.logOn = false; H.one = null; H.ok = ''; H.setErr = ''; H.setOk = ''; H.person = null; SET = null; render(); window.scrollTo(0, 0); if (mgrAuth()) settings({ op: 'texts' }, ''); else $('mPin').focus(); }
 function settings(body, okText) {
   var a = mgrAuth(); if (!a) return;
   H.busy = true; H.setErr = ''; H.setOk = '';
@@ -649,7 +652,25 @@ function seg(id, list, on) { return '<div class="bar"><div class="chips" id="' +
 function segOn(id) { var b = $(id).querySelector('.on'); return b ? b.getAttribute('data-v') : ''; }
 function wireSeg(id, cb) { Array.prototype.forEach.call($(id).children, function (b) { b.onclick = function () { Array.prototype.forEach.call($(id).children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); if (cb) cb(b.getAttribute('data-v')); }; }); }
 function mob(s) { return String(s).replace(/^(....)(...)(...)$/, '$1 $2 $3'); }
+/* 1.20: every text that went out, newest first (the Texts tab of the sheet) */
+function goLog() {
+  var a = mgrAuth(); if (!a) return;
+  H.logOn = true; H.log = null; H.setErr = ''; H.setOk = ''; render(); window.scrollTo(0, 0);
+  desk(Object.assign({ op: 'textsLog' }, a), function (e, d) { if (H.tab !== 'settings' || !H.logOn) return; if (e || !d.ok) H.setErr = e || d.error; else H.log = d.data.rows; render(); });
+}
+function renderLog() {
+  $('main').innerHTML = '<div class="setw"><div class="formhead"><h2>Texts sent</h2><button type="button" class="ghost" id="logBack">‹ Back to Settings</button></div><div id="setMsg">' + setMsg() + '</div><div class="card one" style="padding:8px 18px">'
+    + (H.setErr ? '<button type="button" class="ghost" id="logTry">Try again</button>' : !H.log ? '<span class="spin"></span> Loading…' : !H.log.length ? '<p class="meta" style="margin:0">No texts yet. Every one shows here from now on.</p>'
+      : H.log.map(function (x) {
+        var good = x.result === 'Sent';
+        return '<div class="note"><div class="w">' + when(x.at) + '</div><div class="t"><b>' + esc(x.to) + '</b> <span class="st ' + (good ? 'fixed' : 'pri') + '">' + (good ? 'Sent' : 'Not sent') + '</span>'
+          + '<br>' + esc(x.text.replace(/\s*https?:\S+\s*$/, '')).replace(/\n/g, '<br>') + (good ? '' : '<br><b>' + esc(x.result) + '</b>') + '</div></div>';
+      }).join('')) + '</div>' + (H.log && H.log.length >= 100 ? '<p class="meta">The last 100. Older ones are on the Texts tab of the sheet.</p>' : '') + '</div>';
+  $('logBack').onclick = function () { H.logOn = false; H.setErr = ''; if (SET) render(); else goSettings(); };
+  if ($('logTry')) $('logTry').onclick = goLog;
+}
 function renderSettings() {
+  if (H.logOn) return renderLog();
   var m = $('main'), p = H.person;
   var h = '<div class="setw"><div class="formhead"><h2>' + (p ? (p.isNew ? 'Add somebody' : esc(p.name)) : 'Settings') + '</h2><button type="button" class="ghost" id="setBack">‹ ' + (p ? 'Back to Settings' : 'Back to the list') + '</button></div><div id="setMsg">' + setMsg() + '</div>';
   if (!mgrAuth()) h += '<div class="card"><h3>The team and text alerts</h3><p>Who gets texts, mobiles and leave. Type the PIN you use for the repairs list.</p>'
@@ -669,12 +690,14 @@ function renderSettings() {
       + SET.people.map(function (x, i) {
         return '<button type="button" class="per" data-per="' + i + '"><b>' + esc(x.name) + '</b><span class="mo">' + (x.away && x.back ? 'Back ' + dayOf(x.back) : x.mobile ? esc(mob(x.mobile)) : 'No mobile') + '</span>'
           + (x.away ? '<span class="st new">On leave</span>' : !x.mobile || x.gets === 'none' ? '<span class="st withdrawn">No texts</span>' : '<span class="st fixed">' + (x.gets === 'all' ? 'All texts' : 'Own jobs') + '</span>') + '</button>';
-      }).join('') + '<div class="acts"><button type="button" class="ghost" data-per="-1">+ Add somebody</button></div></div>';
+      }).join('') + '<div class="acts"><button type="button" class="ghost" data-per="-1">+ Add somebody</button></div></div>'
+      + '<div class="card"><h3>Texts sent</h3><p>Who was texted, when, and what it said.</p><button type="button" class="ghost" id="logGo">Show the text history</button></div>';
   if (!p && pin()) h += '<div class="card"><h3>This computer</h3><p>It remembers the PIN for the repairs list.</p><button type="button" class="ghost" id="forget">Forget the PIN</button></div>';
   m.innerHTML = h + '</div>';
   $('setBack').onclick = function () { if (p) { H.person = null; H.setErr = ''; H.setOk = ''; render(); } else goHome(); };
   if ($('forget')) $('forget').onclick = function () { forgetPin(); H.pinErr = ''; goHome(); };
   if ($('setTry')) $('setTry').onclick = goSettings;
+  if ($('logGo')) $('logGo').onclick = goLog;
   if ($('mPin')) {
     var go = function () { var v = $('mPin').value.trim(); if (!v) return; MGR = { pin: v, pass: '' }; settings({ op: 'texts' }, ''); };
     $('mGo').onclick = go; $('mPin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -820,12 +843,20 @@ function keepOne() {
 function renderOne() {
   keepOne();
   var m = $('main'), o = H.one, r = o.repair, name = by(), open = r.state === 'new' || r.state === 'alloc';
-  var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button></div><div class="card one" data-one="' + esc(r.id) + '">'
+  var full = H.tab === 'all' && !!pin(), canW = r.state === 'new' || (r.state === 'alloc' && full);   // 1.20
+  if (!canW || H.wFor !== r.id) H.wFor = '';
+  var h = '<div class="bar"><button type="button" class="ghost" id="back">‹ Back to the list</button>' + (canW && !H.wFor ? '<button type="button" class="ghost red" id="wOpen">Withdraw</button>' : '') + '</div><div class="card one" data-one="' + esc(r.id) + '">'
     + '<div class="top"><h2>' + esc(r.where || '—') + '</h2>' + priHtml(r) + stHtml(r) + '<span class="meta" style="margin:0">' + esc(r.id) + '</span></div>'
     + '<p class="meta">Reported ' + when(r.reported) + ' by ' + esc(r.reportedBy) + (r.source ? ' (' + esc(r.source) + ')' : '')
-    + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : '') + '</p>'
+    + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : r.state === 'withdrawn' ? '. ' + esc(String(r.done).replace(/^(Withdrawn)( at reception)?/i, '$1 by ' + r.fixedBy)) : '') + '</p>'
     + (H.oneOk ? '<div class="msg good" role="status">' + esc(H.oneOk) + '</div>' : '')
     + (H.oneErr ? '<div class="msg bad" role="alert">' + esc(H.oneErr) + '</div>' : '');
+  if (H.wFor) {   // 1.20
+    var tx = opts().texts, told = r.allocated && r.allocKind !== 'contractor' && tx && tx.jobs.some(function (n) { return n.toLowerCase() === r.allocated.toLowerCase(); });
+    h += '<div class="sec"><h3>Withdraw this repair?</h3><p class="meta" style="margin:0 0 6px">For one that is not needed any more. It comes off the list and is kept under Withdrawn.' + (r.allocated ? ' ' + (told ? esc(r.allocated) + ' gets a text that it is not needed.' : 'Let ' + esc(r.allocated) + ' know.') : '') + '</p>'
+      + '<input type="text" id="wWhy" maxlength="250" aria-label="Why (optional)" placeholder="Why (optional), e.g. reported twice">'
+      + '<div class="acts"><button class="send quiet" id="wGo"' + (H.busy ? ' disabled' : '') + '>Withdraw it</button><button type="button" class="ghost" id="wNo">Keep it</button></div></div>';
+  }
   h += '<label class="f" for="me">Your name, for any change you make here (optional)</label><input type="text" id="me" style="max-width:300px" autocomplete="off" autocapitalize="words" value="' + esc(name) + '">';   // 1.9: always shown
   if (open && H.tab === 'all' && pin()) {   // 1.9: give it to someone, tell people, make it Priority
     var op = opts(), team = (op.team || []).slice(), tell = tellNames();
@@ -855,10 +886,7 @@ function renderOne() {
     + '<label class="f" for="nText">Add a note</label><textarea id="nText" maxlength="2000" style="min-height:70px" placeholder="e.g. Guest says it only happens at night"></textarea>'
     + '<div class="photo" id="nPhotoBox">' + notePhotoHtml() + '</div><input type="file" id="nFile" accept="image/*" hidden>'
     + '<div class="acts"><button class="send" id="nAdd"' + (H.busy ? ' disabled' : '') + '>Add note</button></div></div>';
-  if (r.state === 'new') h += '<div class="sec"><h3>Not needed any more?</h3><p class="meta" style="margin:0 0 6px">Withdraw it while nobody has been given the job. It closes and stays on the list as Withdrawn.</p>'
-    + '<input type="text" id="wWhy" maxlength="250" placeholder="Why (optional), e.g. guest fixed it">'
-    + '<div class="acts"><button class="send quiet" id="wGo"' + (H.busy ? ' disabled' : '') + '>Withdraw this repair</button></div></div>';
-  else if (open && !(H.tab === 'all' && pin())) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
+  if (open && !canW) h += '<div class="sec"><p class="meta" style="margin:0">It is with ' + esc(r.allocated) + ' now. If it is not needed, add a note so they know.</p></div>';
   m.innerHTML = h + '</div>';
   if (TYPED.id === r.id) Object.keys(TYPED.v).forEach(function (k) { if ($(k)) $(k).value = TYPED.v[k]; });
   $('back').onclick = function () { goHome(); };
@@ -909,6 +937,8 @@ function renderOne() {
     };
     go();
   };
+  if ($('wOpen')) $('wOpen').onclick = function () { H.wFor = r.id; H.oneErr = ''; H.oneOk = ''; render(); $('wWhy').focus(); };
+  if ($('wNo')) $('wNo').onclick = function () { H.wFor = ''; $('wWhy').value = ''; render(); };
   if ($('wGo')) $('wGo').onclick = function () { change({ op: 'withdraw', why: $('wWhy').value.trim() }, 'Withdrawn. It is closed on the maintenance list.'); };
   wireNotePhoto();
   Array.prototype.forEach.call(document.querySelectorAll('[data-file]'), function (b) { b.onclick = function () { openFile(r.id, b.getAttribute('data-file')); }; });
