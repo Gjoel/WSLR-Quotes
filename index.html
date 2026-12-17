@@ -3355,11 +3355,83 @@ const LS_RMS      = "wslr_rms_v1";          // the RMS link settings (shared via
 const LS_RMS_CAT  = "wslr_rms_catalog_v1";  // the last catalogue loaded from RMS (categories, rates, properties)
 const LS_ACCOM_FLAG = "wslr_accom_v1";
 const LS_EMAILVIA = "wslr_emailvia";   /* per computer, never synced to the sheet */
+/* 18 Dec 2026 (Joel: "No accommodation prices on this quote yet" every time a quote is opened to edit).
+   The pipeline list stopped carrying each quote's nightly prices (quote server 13.22.2 keeps it light), so a
+   reopened quote had none until RMS answered, and a sent one none at all until Live from RMS was pressed.
+   Now this computer keeps the prices each quote was last saved with (its 15 most recent quotes, 1.2 MB at
+   most, in a key of its own that is the first thing dropped when storage runs short: a per-quote copy once
+   filled it and stopped saves). A quote with no copy here reads its own saved prices from the quote server
+   (?q=, the staff view, so it is not marked Viewed) while the page says it is loading them. */
+const LS_RATES = "wslr_rates_cache";
+let SAVED_RATES_BUSY = null;
+function ratesEntryOf(o){
+  return {num: o.num, dateStart: o.dateStart || "", dateEnd: o.dateEnd || "", savedAt: o.savedAt || new Date().toISOString(),
+    rates: o.rates || {}, rateFixed: o.rateFixed || {}, availCal: o.availCal || {}, minStay: o.minStay || {},
+    ratesInfo: o.ratesInfo || null, availInfo: o.availInfo || null};
+}
+function ratesCacheAll(){
+  try{ const a = JSON.parse(localStorage.getItem(LS_RATES) || "[]"); return Array.isArray(a) ? a.filter(e => e && e.num) : []; }catch(e){ return []; }
+}
+function ratesCacheGet(num){ return ratesCacheAll().find(e => e.num === num) || null; }
+function ratesCachePut(o){
+  if(!o || !o.num || !o.rates || typeof o.rates !== "object" || !Object.keys(o.rates).length) return;
+  try{
+    let all = [ratesEntryOf(o)].concat(ratesCacheAll().filter(e => e.num !== o.num)).slice(0, 15);
+    let txt = JSON.stringify(all);
+    while(txt.length > 1200000 && all.length > 1){ all.pop(); txt = JSON.stringify(all); }
+    if(txt.length > 1200000) return;
+    localStorage.setItem(LS_RATES, txt);
+  }catch(e){ try{ localStorage.removeItem(LS_RATES); }catch(e2){} }
+}
+/* the copy is for the quote's own dates, and no older than the version being opened (savedAt) */
+function ratesCacheFits(c, q, savedAt){
+  if(!c || !c.rates || !Object.keys(c.rates).length) return false;
+  if(c.dateStart !== (q.dateStart || "") || c.dateEnd !== (q.dateEnd || "")) return false;
+  return (Date.parse(c.savedAt || "") || 0) >= (Date.parse(savedAt || "") || 0) - 120000;
+}
+/* only what the opened quote lacks: what came with it (set prices, minimum stays, notes) stays */
+function applySavedRates(c){
+  const has = o => o && typeof o === "object" && Object.keys(o).length > 0;
+  Q.rates = JSON.parse(JSON.stringify(c.rates));
+  if(!has(Q.rateFixed) && has(c.rateFixed)) Q.rateFixed = JSON.parse(JSON.stringify(c.rateFixed));
+  if(!has(Q.availCal) && has(c.availCal)) Q.availCal = JSON.parse(JSON.stringify(c.availCal));
+  if(!has(Q.minStay) && has(c.minStay)) Q.minStay = JSON.parse(JSON.stringify(c.minStay));
+  if(!Q.ratesInfo && c.ratesInfo) Q.ratesInfo = JSON.parse(JSON.stringify(c.ratesInfo));
+  if(!Q.availInfo && c.availInfo) Q.availInfo = JSON.parse(JSON.stringify(c.availInfo));
+  Q.needsTariff = false;
+}
+function fetchSavedRates(forQ){
+  const url = sheetEndpoint();
+  if(CLIENT_MODE || !url || !forQ || !forQ.token) return;
+  SAVED_RATES_BUSY = forQ;
+  renderImpStatus();
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => { if(ctl) try{ ctl.abort(); }catch(e){} }, 40000);
+  const finish = () => { clearTimeout(timer); if(SAVED_RATES_BUSY === forQ){ SAVED_RATES_BUSY = null; if(Q === forQ) renderImpStatus(); } };
+  fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "q=" + encodeURIComponent(forQ.token) + "&view=staff", {credentials: "omit", cache: "no-store", signal: ctl ? ctl.signal : undefined})
+    .then(r => r.json())
+    .then(d => {
+      const sq = d && d.ok && d.boot && d.boot.quote;
+      if(!sq || sq.num !== forQ.num) return finish();
+      const c = ratesEntryOf(sq);
+      ratesCachePut(c);
+      SAVED_RATES_BUSY = null;
+      /* moved on to another quote, or priced meanwhile (Live from RMS, a report, new dates): leave it */
+      if(Q !== forQ || !Q.needsTariff || (Q.rates && Object.keys(Q.rates).length) || !ratesCacheFits(c, Q, "")) return finish();
+      applySavedRates(c);
+      refresh();
+      showToast("Loaded the prices " + Q.num + " was last saved with" + (c.ratesInfo && c.ratesInfo.asAt ? " (from RMS " + rmsAsAt(c.ratesInfo.asAt) + ")" : "") + ". Press ↻ Live from RMS for tonight's.");
+      finish();
+    })
+    .catch(finish);
+}
 function lsGet(k, fb){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; }catch(e){ return fb; } }
 let LS_WARNED = false;
 function lsSet(k, v){
   try{ localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch(e){
+    /* the saved-prices copy is only a convenience: it goes before anything that matters */
+    if(k !== LS_RATES){ try{ if(localStorage.getItem(LS_RATES) !== null){ localStorage.removeItem(LS_RATES); localStorage.setItem(k, JSON.stringify(v)); return true; } }catch(e4){} }
     /* a full (or blocked) localStorage used to fail silently, and saves, drafts and
        the outbox all quietly stopped working with nothing on screen to say so */
     if(!LS_WARNED){
@@ -7965,6 +8037,7 @@ function leanSnap(snap){
   return lean;
 }
 function upsertSnapshot(snap){
+  ratesCachePut(snap);   /* this computer's copy of the prices it was saved with (18 Dec 2026) */
   const lean = leanSnap(snap);
   const i = SAVED.findIndex(s => s.num === snap.num);
   /* the booking and change history belong to the server: keep what we last heard */
@@ -8899,6 +8972,14 @@ function renderImpStatus(){
     const x = document.getElementById("impErrX");
     if(x) x.addEventListener("click", () => { Q.impError = null; renderImpStatus(); });
   };
+  /* still on their way (the quote server's saved copy, or RMS): say so rather than raise the alarm */
+  if(Q.needsTariff && !Q.ratesInfo && (SAVED_RATES_BUSY === Q || RMS_PULLING)){
+    host.innerHTML = errBox + '<div class="impstatus"><span>' + (RMS_PULLING
+      ? 'Loading tonight\'s prices and unit counts from RMS…'
+      : 'Loading the prices this quote was last saved with…') + '</span></div>';
+    wireErr();
+    return;
+  }
   /* copied from an older quote: its prices were deliberately left behind */
   if(Q.needsTariff && !Q.ratesInfo){
     host.innerHTML = errBox + '<div class="impredo">⚠ <b>No accommodation prices on this quote yet.</b> ' +
@@ -14621,7 +14702,12 @@ function loadQuoteForEdit(src, haveRates, note){
      reached the quote opens without them and asks for a fresh load */
   const importedCabins = accomItems().some(it => catEntry(it.id).on && manualPrice(it.id) === null);
   const noRates = !Q.rates || !Object.keys(Q.rates).length;
-  if(importedCabins && noRates){ Q.needsTariff = true; Q.ratesInfo = null; Q.availInfo = null; }
+  let fetchSaved = false;
+  if(importedCabins && noRates){
+    const c = ratesCacheGet(Q.num);
+    if(ratesCacheFits(c, Q, src.savedAt)) applySavedRates(c);
+    else { Q.needsTariff = true; Q.ratesInfo = null; Q.availInfo = null; fetchSaved = !!Q.token; }
+  }
   lsDel(LS_DRAFT);
   syncForm();
   refresh();
@@ -14636,6 +14722,7 @@ function loadQuoteForEdit(src, haveRates, note){
     " Press Save changes (or Email quote) when you're done and the organiser's link shows the new version." + note);
   if(REACT && REACT.num === Q.num && REACT.state === "opening") reactivateAfterLoad();
   else REACT = null;
+  if(fetchSaved && Q.needsTariff) fetchSavedRates(Q);
 }
 function renderEditBar(){
   renderResLink();
@@ -16891,7 +16978,7 @@ function pullRmsRates(manual, after){
   clearTimeout(RMS_PULL_TIMER);
   const forQ = Q, sig = w.from + "|" + w.to;
   RMS_AUTO_SIG = sig; RMS_AUTO_Q = forQ;   // this window has now been asked for, for this quote
-  RMS_PULLING = true; renderImp3();
+  RMS_PULLING = true; renderImpStatus();
   ensureRmsCatalog(false).then(() => rmsGet({rms: "grid", from: w.from, to: w.to, fresh: manual ? 1 : 0})).then(g => {
     RMS_PULLING = false;
     if(rmsPullOvertaken(forQ, sig)){ fin(false); return; }
@@ -16924,7 +17011,7 @@ function pullRmsRates(manual, after){
     showToast(notes.concat(errs).join(" · "), errs.length > 0);
     fin(true);
   }).catch(e => {
-    RMS_PULLING = false; renderImp3();
+    RMS_PULLING = false; renderImpStatus();
     fin(false);
     if(rmsPullOvertaken(forQ, sig)) return;
     showToast("RMS could not be reached: " + e.message + ". Type a nightly price on each cabin, or drop in the rates report instead.", true);
