@@ -16981,7 +16981,10 @@ const CABIN_UNITS = {"acc_4br_house":[["2002","2002",53.53,38.25]],"acc_2br_ter"
    already taken, blue = already booked for them. They can request up to as many as
    they have picked. It is a request only: staff allocate the cabins, and the booking
    takes the requested ones first when they are still free (RMS.gs rmsPick_). */
-const CABIN_MAP_IMG = CLIENT_MODE ? "https://gjoel.github.io/WSLR-Quotes/map.jpg" : "map.jpg";
+/* Dec 2026: map-hd.jpg = the same part of the park cut from the 12K site plan (WSLR-Map-12K.png),
+   3600 x 1752 px, so the cabin numbers stay sharp when zoomed. Same framing as the old
+   1500 x 730 map.jpg, so the cabin x/y (% of the map) still line up; map.jpg is kept. */
+const CABIN_MAP_IMG = CLIENT_MODE ? "https://gjoel.github.io/WSLR-Quotes/map-hd.jpg" : "map-hd.jpg";
 function normUnit(name){
   const t = String(name || "").toLowerCase().trim();
   const m = /(\d+)\s*([a-z]?)\b/.exec(t);
@@ -17076,12 +17079,13 @@ function cabinLegendHTML(anyYours){
     (anyYours ? '<span><i class="cabkey yours"></i>already booked for you</span>' : '') + '</div>';
 }
 /* the site plan in a pop-up window over the page, with the cabin numbers on the boxes.
-   It opens at its real size (1500 px across) centred on their cabins; − and + zoom. */
+   It opens 1500 px across centred on their cabins; − and + zoom, up to 2.4x (the picture's full 3600 px). */
 let CAB_ZOOM = 1;
-const CAB_ZOOMS = [0.6, 0.8, 1, 1.3, 1.6];
+const CAB_ZOOMS = [0.6, 0.8, 1, 1.3, 1.6, 2, 2.4];
 function cabinPopHTML(){
   const want = cabinWants(), m = cabinMapNow(), prefs = cabinPrefs();
-  const z = CAB_ZOOM, box = Math.round(22 * z), font = Math.max(7, Math.round(9 * z));
+  /* boxes stop growing past 1.3x so the sharper map's own cabin numbers show around them */
+  const z = CAB_ZOOM, box = Math.round(22 * Math.min(z, 1.3)), font = Math.max(7, Math.round(9 * Math.min(z, 1.3)));
   const boxes = [];
   Object.keys(want).forEach(id => (CABIN_UNITS[id] || []).forEach(u => {
     if(u.length < 4) return;
