@@ -917,7 +917,8 @@
   /* the rooms they picked, highlighted the same way on a close-up of the main building (Dec 2026) */
   .roommap{margin:14px 0 4px}
   .roommap h4{margin:0 0 4px; font-size:14.5px}
-  .roommap svg{display:block; width:100%; max-width:620px; height:auto; border:1px solid #d8dee4; border-radius:10px; background:#fff}
+  .roommap .cabmap-wrap{margin:0 0 6px}
+  .roomnames{font-size:13.5px; margin:0 0 4px}
   .roomshape polygon{fill:#8cbeff; stroke:#191919; stroke-width:1.6; stroke-linejoin:round}
   .roomshape text{font-family:Arial, Helvetica, sans-serif; font-weight:700; fill:#0d2240; text-anchor:middle; dominant-baseline:central; letter-spacing:.3px}
   .cabmap-open{position:absolute; left:50%; bottom:10px; transform:translateX(-50%); background:#0b5c8e; color:#fff; border:0; border-radius:20px;
@@ -17005,16 +17006,20 @@ const CABIN_SHAPES = {"acc_4br_house|2002":{"p":"832.1,305.8 795.0,305.8 795.0,2
    Same frame and fields as CABIN_SHAPES. Room 4 is not a room groups book here, so it is not drawn. */
 const ROOM_SHAPES = {"fr1":{"p":"1075.0,111.2 1058.8,113.8 1065.0,157.9 1081.2,155.4","m":[1070.0,134.6],"b":[16.7,45.0]},"fr2":{"p":"1081.2,158.8 1064.6,161.2 1070.4,205.0 1087.1,202.9","m":[1075.8,181.9],"b":[16.7,44.6]},"fr3":{"p":"1087.5,205.8 1070.8,208.3 1076.2,245.4 1092.5,242.9","m":[1081.7,225.6],"b":[16.7,37.9]},"fr5":{"p":"1077.9,283.8 1044.6,287.1 1046.7,304.6 1080.0,300.0","m":[1062.3,294.2],"b":[33.8,17.5]},"aud":{"p":"1055.4,114.2 1010.0,120.4 1024.2,221.2 1068.8,214.6","m":[1039.2,167.7],"b":[45.8,102.9]},"din":{"p":"900.0,135.0 912.9,231.2 940.4,228.8 944.6,256.2 967.9,253.3 962.1,207.1 948.3,207.5 944.2,177.5 957.5,174.6 951.7,128.3","m":[929.2,180.6],"b":[52.5,98.8]},"marq":{"p":"1116.2,82.9 1095.0,87.1 1107.9,188.3 1130.4,185.0 1117.9,85.4","m":[1112.3,135.6],"b":[22.9,103.8]}};
 const ROOM_MAP_NAMES = {fr1: "ROOM 1", fr2: "ROOM 2", fr3: "ROOM 3", fr5: "ROOM 5", aud: "AUDITORIUM", marq: "MARQUEE", din: "DINING ROOM"};
-/* the main building close up, with the rooms on the quote in blue and the rest faded back.
-   Rooms 1, 2 & 3 combined lights all three. Shown under the rooms list once any room is picked. */
-function roomMapHTML(){
+/* the rooms on the quote in blue on the whole park (the cabin map's view), the rest faded back.
+   Rooms 1, 2 & 3 combined lights all three. Shown under the rooms list once any room is picked;
+   a tap opens it bigger with zoom, centred on the rooms (Joel 18 Dec 2026: the whole park, not
+   just the main building). */
+function roomMapKeys(){
   const keys = [];
   VENUES.forEach(v => {
     if(!((Number((Q.sel.venues || {})[v.key]) || 0) > 0) || !catEntry(v.fullId).on) return;
     (v.members || [v.key]).forEach(k => { if(ROOM_SHAPES[k] && keys.indexOf(k) < 0) keys.push(k); });
   });
-  if(!keys.length) return '';
-  const holes = [], shapes = [];
+  return keys;
+}
+function roomSvgHTML(keys, pop){
+  const holes = [], shapes = [], mask = pop ? 'roomSpotPop' : 'roomSpotPage';
   keys.forEach(k => {
     const sh = ROOM_SHAPES[k], name = ROOM_MAP_NAMES[k] || k, n = name.length;
     holes.push('<polygon points="' + sh.p + '" fill="#000"/>');
@@ -17023,16 +17028,81 @@ function roomMapHTML(){
     const fA = Math.min(13, 0.6 * bh / 0.72, 0.86 * bw / (n * 0.68));
     const fU = Math.min(13, 0.6 * bw / 0.72, 0.86 * bh / (n * 0.68));
     const up = fU > fA, f = Math.max(5, up ? fU : fA);
-    shapes.push('<g class="roomshape"><title>' + esc((VENUES.find(v => v.key === k) || {}).name || name) + '</title><polygon points="' + sh.p + '"/>' +
+    shapes.push('<g class="roomshape" data-mid="' + (sh.m[0] / 1500).toFixed(4) + ',' + (sh.m[1] / 730).toFixed(4) + '"><title>' + esc((VENUES.find(v => v.key === k) || {}).name || name) + '</title><polygon points="' + sh.p + '"/>' +
       '<text x="' + sh.m[0] + '" y="' + sh.m[1] + '" font-size="' + f.toFixed(1) + '"' + (up ? ' transform="rotate(-90 ' + sh.m[0] + ' ' + sh.m[1] + ')"' : '') + '>' + esc(name) + '</text></g>');
   });
-  /* the frame: the main building, with Reception and the departure forecourt in view */
-  return '<div class="roommap"><h4>Where your rooms are</h4><p class="cb-hint" style="margin:0 0 6px">Your rooms are shown in blue. Reception is at the front of the same building.</p>' +
-    '<svg viewBox="880 84 262 244" role="img" aria-label="Map of the main building with your rooms in blue">' +
-    '<image href="' + CABIN_MAP_IMG + '" x="0" y="0" width="1500" height="730" preserveAspectRatio="none"/>' +
-    '<defs><mask id="roomSpot" maskUnits="userSpaceOnUse" x="0" y="0" width="1500" height="730"><rect width="1500" height="730" fill="#fff"/>' + holes.join('') + '</mask></defs>' +
-    '<rect width="1500" height="730" fill="#fff" opacity=".72" mask="url(#roomSpot)"/>' + shapes.join('') + '</svg></div>';
+  return '<svg class="cabsvg" viewBox="0 0 1500 730" preserveAspectRatio="none" aria-hidden="true">' +
+    '<defs><mask id="' + mask + '" maskUnits="userSpaceOnUse" x="0" y="0" width="1500" height="730"><rect width="1500" height="730" fill="#fff"/>' + holes.join('') + '</mask></defs>' +
+    '<rect width="1500" height="730" fill="#fff" opacity=".72" mask="url(#' + mask + ')"/>' + shapes.join('') + '</svg>';
 }
+function roomNamesText(keys){
+  const vs = VENUES.filter(v => (Number((Q.sel.venues || {})[v.key]) || 0) > 0 && catEntry(v.fullId).on && (v.members || [v.key]).some(k => keys.indexOf(k) >= 0));
+  return vs.map(v => v.name).join(' · ');
+}
+function roomMapHTML(){
+  const keys = roomMapKeys();
+  if(!keys.length) return '';
+  return '<div class="roommap"><h4>Where your rooms are</h4>' +
+    '<p class="roomnames">Your rooms are shown in blue: <b>' + esc(roomNamesText(keys)) + '</b>. They are in the main building with Reception.</p>' +
+    '<div class="cabmap-wrap opener" id="roomOpen" role="button" tabindex="0" aria-label="Open the map of your rooms"><div class="cabmap-inner">' +
+      '<img src="' + CABIN_MAP_IMG + '" alt="Site plan of the resort with your rooms in blue" loading="lazy" onerror="this.closest(\'.roommap\').style.display=\'none\'">' + roomSvgHTML(keys, false) + '</div>' +
+      '<button type="button" class="cabmap-open">Open the map</button></div></div>';
+}
+let ROOM_ZOOM = 1.6;
+function roomPopOpen(keepView){
+  const keys = roomMapKeys();
+  if(!keys.length) return;
+  let el = document.getElementById("roomPop");
+  if(!el){
+    el = document.createElement("div"); el.id = "roomPop"; el.className = "cabpop";
+    el.addEventListener("click", e => { if(e.target === el) roomPopClose(); });
+    document.body.appendChild(el);
+  }
+  const old = el.querySelector(".cabpop-body");
+  const view = (keepView && old) ? {x: (old.scrollLeft + old.clientWidth / 2) / old.scrollWidth, y: (old.scrollTop + old.clientHeight / 2) / old.scrollHeight} : null;
+  const z = ROOM_ZOOM;
+  el.innerHTML = '<div class="cabpop-card" role="dialog" aria-modal="true" aria-label="Map of your rooms">' +
+    '<div class="cabpop-bar"><b>Your rooms · ' + esc(roomNamesText(keys)) + '</b>' +
+      '<button type="button" id="roomZoomOut" title="Zoom out" aria-label="Zoom out"' + (z <= CAB_ZOOMS[0] ? ' disabled' : '') + '>−</button>' +
+      '<button type="button" id="roomZoomIn" title="Zoom in" aria-label="Zoom in"' + (z >= CAB_ZOOMS[CAB_ZOOMS.length - 1] ? ' disabled' : '') + '>+</button>' +
+      '<button type="button" class="solid" id="roomPopClose">Done</button></div>' +
+    '<div class="cabpop-body"><div class="cabmap-inner" style="width:' + Math.round(1500 * z) + 'px"><img src="' + CABIN_MAP_IMG + '" alt="Site plan of the resort">' + roomSvgHTML(keys, true) + '</div></div></div>';
+  el.classList.add("open");
+  document.body.style.overflow = "hidden";
+  const body = el.querySelector(".cabpop-body");
+  const centre = (fx, fy) => { body.scrollLeft = Math.max(0, fx * body.scrollWidth - body.clientWidth / 2); body.scrollTop = Math.max(0, fy * body.scrollHeight - body.clientHeight / 2); };
+  if(view) centre(view.x, view.y);
+  else {
+    const mids = [...el.querySelectorAll("[data-mid]")].map(g => g.getAttribute("data-mid").split(",").map(Number));
+    setTimeout(() => {
+      const xs = mids.map(v => v[0]), ys = mids.map(v => v[1]);
+      centre((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
+    }, 30);
+  }
+  const closeBtn = el.querySelector("#roomPopClose");
+  if(closeBtn && !keepView) closeBtn.focus();
+}
+function roomPopClose(){
+  const el = document.getElementById("roomPop");
+  if(el) el.classList.remove("open");
+  document.body.style.overflow = "";
+}
+document.addEventListener("keydown", e => {
+  const el = document.getElementById("roomPop");
+  if(el && el.classList.contains("open") && e.key === "Escape") roomPopClose();
+  if((e.key === "Enter" || e.key === " ") && e.target && e.target.id === "roomOpen"){ e.preventDefault(); roomPopOpen(false); }
+});
+document.addEventListener("click", e => {
+  if(!e.target.closest) return;
+  if(e.target.closest("#roomOpen")){ roomPopOpen(false); return; }
+  if(e.target.closest("#roomPopClose")){ roomPopClose(); return; }
+  const zb = e.target.closest("#roomZoomIn, #roomZoomOut");
+  if(zb){
+    const i = CAB_ZOOMS.indexOf(ROOM_ZOOM);
+    ROOM_ZOOM = CAB_ZOOMS[Math.max(0, Math.min(CAB_ZOOMS.length - 1, (i < 0 ? 4 : i) + (zb.id === "roomZoomIn" ? 1 : -1)))];
+    roomPopOpen(true);
+  }
+});
 /* ---------- cabin requests (Sept 2026) ----------
    The same site plan and cabin positions as the Final Confirmation builder (its
    unit-groups.php, x/y as a % of the 1500 x 730 map). For each cabin type the group
