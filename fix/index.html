@@ -7,11 +7,12 @@
 <meta name="theme-color" content="#1b2a5e">
 <title>Report a problem · Surf Leisure Resort</title>
 <!--
-  WSLR report page 1.9 (17 Dec 2026), for Maintenance View 1.19.
+  WSLR report page 1.9.2 (17 Dec 2026), for Maintenance View 1.19.2.
+  1.9.2 (Joel 17 Dec 2026): Settings opens with the same PIN as the repairs list, so a signed-in computer is not asked again.
   1.9 (Joel 17 Dec 2026): the staff page is ONE page, the repairs list, with an Add maintenance button. No tabs.
   With the PIN it lists every repair; without it, the ones sent from this computer, and anybody can still add one.
   With the PIN a repair can also be made Priority, given to someone or to a contractor, marked fixed or opened again,
-  and (when text alerts are on) people told by text. Settings (manager PIN, not remembered) has the team, leave and texts.
+  and (when text alerts are on) people told by text. Settings (same PIN) has the team, leave and texts.
   1.8: the name box is never emptied by a blank (the last name used stays), words typed on a repair stay when its
   answer arrives, a note carries a number so a slow first try is not saved twice, and a slow list does not replace a newer one.
   1.7 (Joel 16 Dec 2026): a photo on a repair's notes opens full size (click it); other files open in a new tab.
@@ -624,10 +625,10 @@ function forgetPin() { try { localStorage.removeItem('wslrFix.pin'); localStorag
 function goHome(keepOk) { MGR = null; H.tab = pin() ? 'all' : 'mine'; H.one = null; H.err = ''; if (!keepOk) H.ok = ''; render(); window.scrollTo(0, 0); load(); }
 function goAdd() { H.tab = 'form'; H.one = null; H.ok = ''; S.view = 'form'; S.err = ''; render(); window.scrollTo(0, 0); ($('me') && !$('me').value ? $('me') : $('where')).focus(); }
 function desk(body, cb) { post(Object.assign({ action: 'desk' }, body), function (e, d) { cb(e ? (e === 'slow' ? 'That is taking a long time. Try again.' : 'Could not reach the maintenance list. Check the internet and try again.') : null, d || {}); }); }
-/* 1.9: Settings: the team, leave, and texts. The manager PIN is typed each time and never kept on the computer (unless
-   the manager PIN is the one this computer opens the list with). */
+/* 1.9: Settings: the team, leave, and texts. 1.9.2: it uses the PIN this computer opens the list with; one typed here
+   because the computer has none is not kept. */
 var MGR = null, SET = null, GETS = [['all', 'All'], ['own', 'Own jobs'], ['none', 'None']];
-function mgrAuth() { return MGR || (opts().mgr && pin() ? { pin: pin(), pass: get('wslrFix.pass') } : null); }
+function mgrAuth() { return MGR || (pin() ? { pin: pin(), pass: get('wslrFix.pass') } : null); }
 function goSettings() { H.tab = 'settings'; H.one = null; H.ok = ''; H.setErr = ''; H.setOk = ''; H.person = null; SET = null; render(); window.scrollTo(0, 0); if (mgrAuth()) settings({ op: 'texts' }, ''); else $('mPin').focus(); }
 function settings(body, okText) {
   var a = mgrAuth(); if (!a) return;
@@ -636,7 +637,7 @@ function settings(body, okText) {
   desk(Object.assign({}, body, a), function (e, d) {
     H.busy = false;
     if (H.tab !== 'settings') return;
-    if (e || !d.ok) { H.setErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role' || d.code === 'locked')) { MGR = null; SET = null; } }
+    if (e || !d.ok) { H.setErr = e || d.error; if (d && (d.code === 'pin' || d.code === 'role' || d.code === 'locked')) { if (!MGR && d.code !== 'locked') forgetPin(); MGR = null; SET = null; } }
     else { H.setOk = okText; if (body.op !== 'textsTest') { SET = d.data; if (MGR) MGR.pass = d.data.pass; if (body.op === 'textsSave') H.person = null; } }
     if (H.setErr && H.person && SET) { $('setMsg').innerHTML = setMsg(); Array.prototype.forEach.call(document.querySelectorAll('.setw button'), function (b) { b.disabled = false; }); return; }   // what was typed stays
     if (body.op === 'textsTest' && H.person) { $('setMsg').innerHTML = setMsg(); Array.prototype.forEach.call(document.querySelectorAll('.setw button'), function (b) { b.disabled = false; }); return; }
@@ -651,9 +652,9 @@ function mob(s) { return String(s).replace(/^(....)(...)(...)$/, '$1 $2 $3'); }
 function renderSettings() {
   var m = $('main'), p = H.person;
   var h = '<div class="setw"><div class="formhead"><h2>' + (p ? (p.isNew ? 'Add somebody' : esc(p.name)) : 'Settings') + '</h2><button type="button" class="ghost" id="setBack">‹ ' + (p ? 'Back to Settings' : 'Back to the list') + '</button></div><div id="setMsg">' + setMsg() + '</div>';
-  if (!mgrAuth()) h += '<div class="card"><h3>The team and text alerts</h3><p>Who gets texts, mobiles and leave. This needs the manager PIN, each time.</p>'
-      + '<div class="bar"><input type="password" id="mPin" aria-label="Manager PIN" placeholder="Manager PIN" inputmode="numeric" autocomplete="off" style="flex:1 1 180px;width:auto"><button type="button" class="ghost" id="mGo">Open</button></div></div>';
-  else if (!SET) h += '<div class="card empty"><span class="spin"></span> Loading…</div>';
+  if (!mgrAuth()) h += '<div class="card"><h3>The team and text alerts</h3><p>Who gets texts, mobiles and leave. Type the PIN you use for the repairs list.</p>'
+      + '<div class="bar"><input type="password" id="mPin" aria-label="PIN" placeholder="PIN" inputmode="numeric" autocomplete="off" style="flex:1 1 180px;width:auto"><button type="button" class="ghost" id="mGo">Open</button></div></div>';
+  else if (!SET) h += H.setErr ? '<div class="card"><button type="button" class="ghost" id="setTry">Try again</button></div>' : '<div class="card empty"><span class="spin"></span> Loading…</div>';
   else if (p) h += '<div class="card"><div class="two"><div><label class="f" for="xName">Name</label><input type="text" id="xName" maxlength="40" autocomplete="off" value="' + esc(p.name) + '"></div>'
       + '<div><label class="f" for="xMob">Mobile</label><input type="tel" id="xMob" autocomplete="off" placeholder="04…" value="' + esc(mob(p.mobile)) + '"></div></div>'
       + '<label class="f">Which texts?</label>' + seg('xGets', GETS, p.gets) + '<p class="hint">All: Priority jobs, and the jobs they are given. Own jobs: only the ones they are given.</p>'
@@ -673,6 +674,7 @@ function renderSettings() {
   m.innerHTML = h + '</div>';
   $('setBack').onclick = function () { if (p) { H.person = null; H.setErr = ''; H.setOk = ''; render(); } else goHome(); };
   if ($('forget')) $('forget').onclick = function () { forgetPin(); H.pinErr = ''; goHome(); };
+  if ($('setTry')) $('setTry').onclick = goSettings;
   if ($('mPin')) {
     var go = function () { var v = $('mPin').value.trim(); if (!v) return; MGR = { pin: v, pass: '' }; settings({ op: 'texts' }, ''); };
     $('mGo').onclick = go; $('mPin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
