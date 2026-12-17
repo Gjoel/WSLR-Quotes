@@ -921,6 +921,8 @@
   .roomnames{font-size:13.5px; margin:0 0 4px}
   .roomshape polygon{fill:#8cbeff; stroke:#191919; stroke-width:1.6; stroke-linejoin:round}
   .roomshape text{font-family:Arial, Helvetica, sans-serif; font-weight:700; fill:#0d2240; text-anchor:middle; dominant-baseline:central; letter-spacing:.3px}
+  .roomcab polygon{stroke-width:1.3}
+  .roomcab text{letter-spacing:0}
   .cabmap-open{position:absolute; left:50%; bottom:10px; transform:translateX(-50%); background:#0b5c8e; color:#fff; border:0; border-radius:20px;
     padding:8px 16px; font:700 13.5px/1.2 inherit; box-shadow:0 2px 8px rgba(0,0,0,.3); cursor:pointer; white-space:nowrap}
   .cabpop{position:fixed; inset:0; z-index:9100; background:rgba(15,45,74,.55); display:none; align-items:center; justify-content:center; padding:16px}
@@ -17018,8 +17020,43 @@ function roomMapKeys(){
   });
   return keys;
 }
+/* 18 Dec 2026 (Joel, Q-1097: "the other cabins are not showing up in blue"): the whole-park map lights the
+   quote's cabins too. Per cabin type: the cabins already booked for them; else their requests, and, while that is
+   fewer than they have of the type, every other cabin of the type still free on their dates (or every one, when
+   availability was not read), since the exact cabins are only picked by our team. Reads only, never changes Q. */
+function roomCabinPicks(){
+  const want = cabinWants(), m = cabinMapNow(), out = [];
+  const prefs = (Q.sel && Q.sel.prefUnits && typeof Q.sel.prefUnits === "object") ? Q.sel.prefUnits : {};
+  let exact = true;
+  Object.keys(want).forEach(id => {
+    const units = (CABIN_UNITS[id] || []).filter(u => CABIN_SHAPES[id + '|' + u[0]]);
+    const st = u => cabinState(id, u[0], m);
+    const held = units.filter(u => st(u) === "yours");
+    let pick = held;
+    if(held.length < want[id]){
+      const req = (Array.isArray(prefs[id]) ? prefs[id] : []).map(normUnit);
+      const asked = units.filter(u => held.indexOf(u) < 0 && st(u) !== "taken" && req.indexOf(normUnit(u[0])) >= 0);
+      pick = held.concat(asked);
+      if(pick.length < want[id]){ exact = false; pick = pick.concat(units.filter(u => pick.indexOf(u) < 0 && st(u) !== "taken")); }
+    }
+    pick.forEach(u => out.push({id, u}));
+  });
+  out.exact = exact;
+  return out;
+}
 function roomSvgHTML(keys, pop){
   const holes = [], shapes = [], mask = pop ? 'roomSpotPop' : 'roomSpotPage';
+  roomCabinPicks().forEach(c => {
+    const sh = CABIN_SHAPES[c.id + '|' + c.u[0]], u = c.u;
+    holes.push('<polygon points="' + sh.p + '" fill="#000"/>');
+    const n = String(u[1]).length, bw = sh.b[0], bh = sh.b[1];
+    const fA = Math.min(12, 0.62 * bh / 0.72, 0.85 * bw / (n * 0.58));
+    const fU = Math.min(12, 0.62 * bw / 0.72, 0.85 * bh / (n * 0.58));
+    const up = !sh.r && fA < 7 && fU > fA * 1.3, f = Math.max(5, up ? fU : fA);
+    const turn = sh.r ? sh.r : up ? -90 : 0;
+    shapes.push('<g class="roomshape roomcab"><title>' + esc('Cabin ' + u[1] + ' · ' + ((RATE[c.id] || {}).name || c.id)) + '</title><polygon points="' + sh.p + '"/>' +
+      '<text x="' + sh.m[0] + '" y="' + sh.m[1] + '" font-size="' + f.toFixed(1) + '"' + (turn ? ' transform="rotate(' + turn + ' ' + sh.m[0] + ' ' + sh.m[1] + ')"' : '') + '>' + esc(u[1]) + '</text></g>');
+  });
   keys.forEach(k => {
     const sh = ROOM_SHAPES[k], name = ROOM_MAP_NAMES[k] || k, n = name.length;
     holes.push('<polygon points="' + sh.p + '" fill="#000"/>');
@@ -17042,8 +17079,11 @@ function roomNamesText(keys){
 function roomMapHTML(){
   const keys = roomMapKeys();
   if(!keys.length) return '';
-  return '<div class="roommap"><h4>Where your rooms are</h4>' +
-    '<p class="roomnames">Your rooms are shown in blue: <b>' + esc(roomNamesText(keys)) + '</b>. They are in the main building with Reception.</p>' +
+  const cabs = roomCabinPicks();
+  const cabWords = !cabs.length ? '' : cabs.exact ? ' Your cabins are in blue too.'
+    : ' The cabins in blue are the ones of your types free on your dates: our team picks your exact cabins before you arrive.';
+  return '<div class="roommap"><h4>Where your rooms' + (cabs.length ? ' and cabins are' : ' are') + '</h4>' +
+    '<p class="roomnames">Your rooms are shown in blue: <b>' + esc(roomNamesText(keys)) + '</b>. They are in the main building with Reception.' + cabWords + '</p>' +
     '<div class="cabmap-wrap opener" id="roomOpen" role="button" tabindex="0" aria-label="Open the map of your rooms"><div class="cabmap-inner">' +
       '<img src="' + CABIN_MAP_IMG + '" alt="Site plan of the resort with your rooms in blue" loading="lazy" onerror="this.closest(\'.roommap\').style.display=\'none\'">' + roomSvgHTML(keys, false) + '</div>' +
       '<button type="button" class="cabmap-open">Open the map</button></div></div>';
