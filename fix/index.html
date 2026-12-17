@@ -76,6 +76,8 @@
   input:focus, textarea:focus { outline:2px solid var(--bright); outline-offset:0; border-color:var(--bright); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .chips button { font-size:13.5px; line-height:18px; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; color:var(--deep); }
+  .ideas button { text-align:left; border-color:var(--bright); } .ideas button small { color:var(--soft); font-size:12px; font-weight:400; } .ideas button.on small { color:#fff; } #ideas .chips { margin:6px 0 10px; }
+  .already { margin:2px 0 10px; padding:10px 12px; border:1px solid #f0c36d; border-radius:8px; background:#fff8e8; font-size:14px; } .already b { display:block; margin-bottom:4px; } .already button { display:block; width:100%; text-align:left; background:none; border:0; padding:5px 0; color:var(--bright); font-size:14px; line-height:19px; text-decoration:underline; } .already small { color:var(--soft); }
   .chips button:hover { border-color:var(--bright); }
   .chips button.on { background:var(--bright); border-color:var(--bright); color:#fff; font-weight:700; }
   .photo { margin-top:14px; }
@@ -352,10 +354,10 @@ function render() {
   var h = (M.staff ? '<div class="formhead"><h2>Add maintenance</h2><button type="button" class="ghost" id="toList">‹ Back to the list</button></div>' : '') + '<div class="card">';
   if (M.staff) {
     var recent = recentPlaces();
-    h += '<label class="f" for="me">Reported by</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(me()) + '">'
+    h += '<label class="f" for="me">Reported by (optional)</label><input type="text" id="me" autocomplete="off" autocapitalize="words" value="' + esc(me()) + '">'
       + '<label class="f" for="where">Where?</label><input type="text" id="where" autocomplete="off" placeholder="Cabin or site number, or pick a place" value="' + esc(S.where) + '">'
       + '<div class="chips" id="places">' + recent.concat(PLACES.filter(function (p) { return recent.indexOf(p) < 0; })).map(function (p) { return '<button type="button"' + (p === S.where ? ' class="on"' : '') + '>' + esc(p) + '</button>'; }).join('') + '</div>'
-      + '<label class="f" for="what">What needs fixing?</label><textarea id="what" maxlength="1000" placeholder="e.g. Tap dripping in the bathroom">' + esc(S.what) + '</textarea>'
+      + '<label class="f" for="what">What needs fixing?</label><div id="ideas"></div><textarea id="what" maxlength="1000" placeholder="e.g. Tap dripping in the bathroom">' + esc(S.what) + '</textarea>'
       + extraHtml();
   } else {
     h += '<div class="place">' + esc(M.u) + '</div><p class="lead">Tell us what is wrong and our maintenance team will see it straight away.</p>'
@@ -396,6 +398,71 @@ function extraHtml() {
     + (o.team && o.team.length ? '<label class="f">Who should do it? (optional)</label>' + nameChips('to', o.team, S.to ? [S.to] : [], 'Who should do it') + '<p class="hint" id="toHint">' + esc(jobHint(S.to)) + '</p>' : '')
     + (tell.length ? '<div id="tellBox"' + (S.pri && tellDone(tell) ? ' hidden' : '') + '><label class="f">Also text (optional)</label>' + nameChips('tell', tell, S.tell || [], 'Also text') + '</div>' : '');
 }
+// 1.9.1 (Joel): what this cabin has had before, as bubbles to tap into "What needs fixing?". Needs the PIN: the page
+// then already holds every repair, the paper sheets from August too. The same fault is written many ways, so the
+// common ones are counted together under one name; anything else keeps its own words.
+var NOT_UNIT = /^(NEAR|OPPOSITE|OPP|BESIDE|BEHIND|BETWEEN|CONFERENCE|CONF|ROOM|ROOMS|BUGGY|VAN|BBQ|BBQS|BLOCK|GATE|BAY|AMENITIES|LAUNDRY|POOL|SPA|SHED|TRUCK|UTE|MOWER|TRACTOR|TROLLEY)$/;   // as in CabinHistory.gs
+function units(s) {
+  var t = String(s || '').toUpperCase().match(/[A-Z0-9]+|-/g) || [], out = [], num = /^\d{1,4}$/;
+  for (var i = 0; i < t.length && !NOT_UNIT.test(t[i]); i++) {
+    if (!/^[A-Z]?\d{1,4}[A-Z]?$/.test(t[i])) continue;
+    out.push(t[i].replace(/^([A-Z]?)0+(?=\d)/, '$1'));
+    if ((t[i + 1] === '-' || t[i + 1] === 'TO') && num.test(t[i]) && num.test(t[i + 2] || '')) for (var a = +t[i] + 1, z = +t[i + 2]; a <= z && z - a < 40; a++) out.push(String(a));
+  }
+  return out;
+}
+function placeKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().replace(/S$/, ''); }
+function samePlace(where, u, key) { var x = units(where); return u.length ? x.indexOf(u[0]) >= 0 : !x.length && key.length > 2 && placeKey(where).indexOf(key) === 0; }
+var FAULTS = [['Shower dripping', /shower.*(leak|drip)|(leak|drip).*shower/], ['Tap dripping', /\btaps?\b.*(leak|drip)|(leak|drip).*\btaps?\b/], ['No hot water', /^(?!.*(cover|tap)).*((no|not|without)\b.*hot water|hot water.*(not|off|cold|out)\b)/],
+  ['Rangehood filters dirty', /range ?hood.*(filter|dirty|clean)|(filter|dirty|clean).*range ?hood/], ['Air con filters dirty', /(air ?con|a\/c).*(filter|dirty|clean)|(filter|dirty|clean).*(air ?con|a\/c)/], ['Air con not working', /(air ?con|a\/c)(?!.*(remote|holder)).*(not|won'?t|broken|leak)/],
+  ['TV remote missing or not working', /^(?!.*(air ?con|a\/c)).*\bremote\b/], ['TV not working', /\btv\b.*(not|no |won'?t|signal)/], ['No power', /\bno power|power (is )?(out|off)|power pole.*not/], ['Light not working', /\b(lights?|globes?|lamp)\b.*(out|off|not|won'?t|broken|flicker|gone)/],
+  ['Bunk squares need adjusting', /bunk.*(square|lock)|(adjust).*bunk/], ['Screen door off or broken', /screen.*\bdoor|\bdoor.*screen/], ['Blind broken', /\bblinds?\b/], ['Curtain needs fixing', /curtain(?!.*(shower|rail))/], ['Mould in the bathroom', /mou?ld/],
+  ['Lounge dirty or stained', /^(?!.*(ceiling|lounge ?room)).*((lounge|sofa).*(dirty|stain|mark)|(dirty|stain|mark)\w* .*(lounge|sofa))/], ['Lounge strap broken', /(lounge|sofa).*strap|strap.*(lounge|sofa)/], ['BBQ dirty', /bbq.*(dirty|clean)|(dirty|clean).*bbq/], ['Toilet loose or not working', /^(?!.*(roll|door|light|paper|soap|seat)).*\btoilet\b/], ['Door will not lock', /door.*\block|lock.*door/], ['Drain blocked', /(drain|sink|basin).*(block|empty|slow)|block\w* .*(drain|sink|basin)/], ['Dump point blocked', /dump point.*block|block\w* .*dump point/], ['Smoke alarm beeping or loose', /smoke alarm/]];
+var COMMON = ['Shower dripping', 'Screen door off or broken', 'Blind broken', 'Light not working', 'TV not working', 'Rangehood filters dirty', 'No hot water'];   // the most common in the cabins, August to October 2026
+function isCabin(n) { n = Number(n); return (n > 0 && n <= 110) || (n >= 201 && n <= 206) || (n >= 2000 && n < 2100); }
+function ideas(where, all) {
+  var u = units(where), key = placeKey(where), got = {}, open = [], list = [];
+  if (!u.length && key.length < 3) return { open: [], list: [], more: [] };
+  (all || []).forEach(function (r) {
+    if (!samePlace(r.where, u, key)) return;
+    if (r.state === 'new' || r.state === 'alloc') return open.push(r);
+    if (r.state !== 'fixed') return;
+    var day = String(r.reported).slice(0, 10), seen = {};
+    String(r.what).split(/\s\+\s|[.;]\s+/).forEach(function (w) {
+      w = w.trim().replace(/\s*\([^)]*\)$/, '').replace(/[.,?!\s]+$/, '').replace(/^please (check )?/i, ''); if (w.length < 5 || placeKey(w) === key || /^(added note|can they|as above|also)\b/i.test(w)) return;
+      var f = FAULTS.filter(function (x) { return x[1].test(w.toLowerCase()); })[0], k = f ? f[0] : w.toLowerCase();
+      if (seen[k] || (!f && w.length > 60)) return; seen[k] = 1;
+      var g = got[k] = got[k] || { name: f ? f[0] : w, n: 0, day: '', words: '' };
+      g.n++; if (day >= g.day) { g.day = day; g.words = w; }
+    });
+  });
+  list = Object.keys(got).map(function (k) { var g = got[k]; return { text: g.n > 1 || g.words.length > 45 ? g.name : g.words.charAt(0).toUpperCase() + g.words.slice(1), name: g.name, n: g.n, day: g.day }; })
+    .sort(function (a, b) { return b.n - a.n || (a.day < b.day ? 1 : -1); }).slice(0, 6);
+  var more = u.length && isCabin(u[0]) ? COMMON.filter(function (c) { return !list.some(function (x) { return x.name === c; }); }).slice(0, 8 - Math.min(list.length, 5)) : [];
+  return { open: open, list: list, more: more };
+}
+function drawIdeas() {
+  var box = $('ideas'); if (!box) return;
+  var where = $('where').value.trim(), o = ideas(where, pin() && H.all ? H.all.repairs : []), h = '';
+  var bub = function (t, small) { return '<button type="button" data-t="' + esc(t) + '">' + esc(t) + (small ? ' <small>' + esc(small) + '</small>' : '') + '</button>'; };
+  if (o.open.length) h += '<div class="already"><b>Already on the list here</b>' + o.open.slice(0, 4).map(function (r) { return '<button type="button" data-open="' + esc(r.id) + '">' + esc(r.what) + '<small> · ' + (r.state === 'alloc' ? 'with ' + esc(r.allocated) : 'nobody has it yet') + '</small></button>'; }).join('') + '</div>';
+  if (o.list.length) h += '<p class="hint">Reported here before. Tap to use it:</p><div class="chips ideas">' + o.list.map(function (x) { return bub(x.text, (x.n > 1 ? x.n + ' times, last ' : '') + when(x.day)); }).join('') + '</div>';
+  if (o.more.length) h += '<p class="hint">' + (o.list.length ? 'Also common in cabins:' : 'Common in cabins. Tap to use it:') + '</p><div class="chips ideas">' + o.more.map(function (t) { return bub(t); }).join('') + '</div>';
+  box.innerHTML = h;
+  $('places').style.display = units(where).length ? 'none' : '';   // a number is typed: the places are not needed
+  Array.prototype.forEach.call(box.querySelectorAll('[data-t]'), function (b) { b.onclick = function () {
+    var w = $('what'), t = b.getAttribute('data-t'), parts = w.value.trim() ? w.value.trim().split(/\.\s+/) : [], at = parts.map(function (x) { return x.replace(/\.$/, '').toLowerCase(); }).indexOf(t.toLowerCase());
+    if (at >= 0) parts.splice(at, 1); else parts.push(t);
+    w.value = parts.join('. '); keep(); markIdeas();
+  }; });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-open]'), function (b) { b.onclick = function () { keep(); H.tab = 'all'; H.ok = ''; S.err = ''; openOne(b.getAttribute('data-open')); window.scrollTo(0, 0); }; });
+  markIdeas();
+}
+function markIdeas() {
+  var have = $('what').value.split(/\.\s+/).map(function (x) { return x.trim().replace(/\.$/, '').toLowerCase(); });
+  Array.prototype.forEach.call(document.querySelectorAll('#ideas [data-t]'), function (b) { var y = have.indexOf(b.getAttribute('data-t').toLowerCase()) >= 0; b.classList.toggle('on', y); b.setAttribute('aria-pressed', String(y)); });
+}
+function noName() { return pin() ? 'Reception' : 'Staff'; }   // 1.9.1: the name boxes may be left empty
 function urgentHtml() { if (M.staff) return '';   // 1.4: staff (reception) are the office, so no "tell the office" line
   return '<p class="urgent">' + ('Urgent or unsafe? Please call reception on <a href="tel:' + RECEPTION_TEL + '">' + RECEPTION + '</a>') + '</p>'; }
 function photoHtml() {
@@ -410,16 +477,17 @@ function keep() {   // what is typed, so re-drawing the page (or a reload) never
   try { sessionStorage.setItem(draftKey(), JSON.stringify({ what: S.what, where: S.where })); } catch (e) { /* ignore */ }
 }
 function wire() {
-  var w = $('what'); w.oninput = keep;
+  var w = $('what'); w.oninput = function () { keep(); if ($('ideas')) markIdeas(); };
+  drawIdeas();
   if ($('toList')) $('toList').onclick = function () { keep(); S.err = ''; goHome(); };
   if ($('pri')) $('pri').onchange = function () { S.pri = this.checked; if ($('tellBox')) $('tellBox').hidden = S.pri && tellDone(tellNames()); };
   wireNames('to', false, function (a) { S.to = a[0] || ''; $('toHint').textContent = jobHint(S.to); });
   wireNames('tell', true, function (a) { S.tell = a; });
-  if ($('where')) $('where').oninput = function () { keep(); markPlace(); };
+  if ($('where')) $('where').oninput = function () { keep(); markPlace(); drawIdeas(); };
   if ($('reply')) $('reply').onchange = keep;
   if ($('me')) $('me').onchange = function () { setMe(this.value); };
   Array.prototype.forEach.call(document.querySelectorAll('#places button'), function (b) {
-    b.onclick = function () { $('where').value = b.textContent; keep(); markPlace(); $('what').focus(); };
+    b.onclick = function () { $('where').value = b.textContent; keep(); markPlace(); drawIdeas(); if (!$('ideas').innerHTML) $('what').focus(); };
   });
   Array.prototype.forEach.call(document.querySelectorAll('#urg button'), function (b) {
     b.onclick = function () { S.urgency = b.textContent; Array.prototype.forEach.call(b.parentNode.children, function (x) { x.classList.toggle('on', x === b); }); };
@@ -450,10 +518,11 @@ function send() {
   if (M.staff) {
     body.who = $('me').value.trim(); body.where = S.where.trim();
     setMe(body.who);
-    if (!body.who) return fail('Say who reported it.');
+    if (!body.who) body.who = noName();
+    if (!what && S.photo) what = body.what = 'See the photo';   // 1.9.1
     if (!body.where) return fail('Say where it is: a cabin or site number, or a place.');
   }
-  if (what.length < 3) return fail(M.staff ? 'Say what needs fixing.' : 'Please tell us what needs fixing.');
+  if (what.length < 3) return fail(M.staff ? 'Say what needs fixing, or add a photo.' : 'Please tell us what needs fixing.');
   if (S.photo) body.file = S.photo;
   if (!S.nonce) S.nonce = newNonce();   // the same one on a second try, so a slow first try is never saved twice
   body.n = S.nonce;
@@ -591,6 +660,7 @@ function renderSettings() {
       + '<label class="f">Leave</label>' + seg('xLeave', [['0', 'At work'], ['1', 'On leave']], p.away ? '1' : '0')
       + '<div id="xBk"' + (p.away ? '' : ' hidden') + '><label class="f" for="xBack">Back on (optional)</label><input type="date" id="xBack" style="max-width:220px" value="' + esc(p.away ? p.back : '') + '"><p class="hint">No texts until that day, then they start again by themselves.</p></div>'
       + '<label class="tick"><input type="checkbox" id="xTell"' + (p.tell ? ' checked' : '') + '><span>Can be picked under “Also text” on a job</span></label>'
+      + '<label class="tick"><input type="checkbox" id="xPlain"' + (p.plain ? ' checked' : '') + '><span>Does not use the app: text them the place and the job, and any change to it</span></label>'
       + '<div class="acts"><button type="button" class="send" id="xSave">Save</button>' + (p.isNew ? '' : '<button type="button" class="ghost" id="xTest">Send a test text</button><button type="button" class="ghost" id="xDel">Remove</button>') + '</div></div>';
   else h += '<div class="card"><h3>Text alerts</h3><p>A Priority job texts everybody set to All. A job you give to somebody texts only them.</p>' + seg('txOn', [['0', 'Off'], ['1', 'On']], SET.on ? '1' : '0')
       + (SET.login ? '' : '<p class="hint">The text service login is not set up yet, so texts cannot be turned on.</p>') + '</div>'
@@ -614,7 +684,7 @@ function renderSettings() {
   if (!$('xSave')) return;
   wireSeg('xGets'); wireSeg('xLeave', function (v) { $('xBk').hidden = v !== '1'; });
   $('xSave').onclick = function () {
-    var x = { name: $('xName').value.trim(), mobile: $('xMob').value.trim(), gets: segOn('xGets'), tell: $('xTell').checked, leave: segOn('xLeave') === '1', back: $('xBack').value };
+    var x = { name: $('xName').value.trim(), mobile: $('xMob').value.trim(), gets: segOn('xGets'), tell: $('xTell').checked, plain: $('xPlain').checked, leave: segOn('xLeave') === '1', back: $('xBack').value };
     settings({ op: 'textsSave', was: p.isNew ? '' : p.name, person: x }, x.name + ' is saved.');
   };
   if ($('xTest')) $('xTest').onclick = function () {
@@ -640,6 +710,7 @@ function load() {
       if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.pinErr = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; H.tab = 'mine'; if (!H.mine) return load(); }
       else if (e || !d.ok) H.err = e || d.error;
       else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); put('wslrFix.opts', JSON.stringify({ team: d.data.team || [], away: d.data.away || {}, texts: d.data.texts || null, contractors: d.data.contractors || [], mgr: !!d.data.manager })); }
+      if (H.tab === 'form' && $('ideas') && H.all) return drawIdeas();   // 1.9.1: somebody is typing: only the bubbles change
       render();
     });
   }
@@ -753,7 +824,7 @@ function renderOne() {
     + (r.state === 'fixed' ? '. Fixed by ' + esc(r.fixedBy) + (r.done ? ': ' + esc(r.done) : '') : '') + '</p>'
     + (H.oneOk ? '<div class="msg good" role="status">' + esc(H.oneOk) + '</div>' : '')
     + (H.oneErr ? '<div class="msg bad" role="alert">' + esc(H.oneErr) + '</div>' : '');
-  h += '<label class="f" for="me">Your name, for any change you make here</label><input type="text" id="me" style="max-width:300px" autocomplete="off" autocapitalize="words" value="' + esc(name) + '">';   // 1.9: always shown
+  h += '<label class="f" for="me">Your name, for any change you make here (optional)</label><input type="text" id="me" style="max-width:300px" autocomplete="off" autocapitalize="words" value="' + esc(name) + '">';   // 1.9: always shown
   if (open && H.tab === 'all' && pin()) {   // 1.9: give it to someone, tell people, make it Priority
     var op = opts(), team = (op.team || []).slice(), tell = tellNames();
     if (r.allocated && r.allocKind !== 'contractor' && team.indexOf(r.allocated) < 0) team.unshift(r.allocated);
@@ -790,10 +861,9 @@ function renderOne() {
   if (TYPED.id === r.id) Object.keys(TYPED.v).forEach(function (k) { if ($(k)) $(k).value = TYPED.v[k]; });
   $('back').onclick = function () { goHome(); };
   $('me').oninput = function () { setBy(this.value); };
-  var nameOf = function () { var v = $('me').value.trim(); setBy(v); return v; };
+  var nameOf = function () { var v = $('me').value.trim(); setBy(v); return v || noName(); };
   var change = function (body, okText) {
     var who = nameOf();
-    if (!who) { H.oneErr = 'Type your name first.'; H.oneOk = ''; return render(); }
     H.busy = true; H.oneErr = ''; H.oneOk = ''; render();
     desk(Object.assign(body, { id: r.id, who: who }, auth(r.id)), function (e, d) {
       H.busy = false;
@@ -820,7 +890,6 @@ function renderOne() {
   $('nAdd').onclick = function () {   // 1.6: the note shows at once; it is taken back only if the app refuses it
     var t = $('nText').value.trim(), ph = H.notePhoto, who = nameOf();
     if (!t && !ph) { H.oneErr = 'Write a note or add a photo.'; return render(); }
-    if (!who) { H.oneErr = 'Type your name first.'; return render(); }
     var temp = { at: '', who: who, text: t, thumb: ph ? ph.thumb : '', file: ph ? 1 : 0, sending: true }, id = r.id;
     (H.one.notes = H.one.notes || []).push(temp); H.notePhoto = null; H.oneErr = ''; H.oneOk = ''; $('nText').value = ''; render();
     var body = Object.assign({ op: 'note', id: id, who: who, text: t, n: newNonce() }, ph ? { file: ph } : {}, auth(id)), tries = 0;
