@@ -880,6 +880,8 @@
   .depscreen .depwrap{flex:1 1 auto; overflow:auto; padding:16px}
   /* cabin requests on the site plan (Sept 2026) */
   .cabnote{background:#fff8e6; border:1px solid #e3c766; border-radius:10px; padding:10px 14px; font-size:13.5px; line-height:1.5; margin:0 0 12px}
+  .cabbig{display:flex; gap:10px; align-items:center; background:#fff1c9; border:2px solid #d9a400; border-left-width:8px; border-radius:12px; padding:12px 16px; margin:0 0 10px; font-size:18px; font-weight:700; color:#4a3200; line-height:1.35}
+  .cabbig i{font-style:normal; font-size:24px}
   .cablegend{display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--ink2, #4f5b66); margin:0 0 10px}
   .cablegend span{display:inline-flex; align-items:center; gap:6px}
   .cabkey{display:inline-block; width:14px; height:14px; border-radius:3px; border:2px solid #191919; background:#9ad97a}
@@ -4034,7 +4036,7 @@ function blankQuote(num){
     availInfo: null,
     menu: {},           // menu option overrides: {optionKey: false} (default on)
     caterSched: caterFutureHouse(), // the new catering prices and the date they start, as they were when this quote was made
-    features: {perPerson: true, depositDates: true, kids: true, cheapest: d.cheapest !== false, cabinMap: d.cabinMap === true, freeRooms: false, vcNoConfRooms: false, venueCredit: d.venueCredit !== false, caterFuture: true, blockNoChurch: true, diningMealsOnly: true, marqueeCharged: true, roomOnlyDeposit: true, vcCabin: (typeof plGet === "function" && plGet("credit_cabin") !== null) ? plGet("credit_cabin") : ((d.vcCabin === null || d.vcCabin === undefined) ? 25 : d.vcCabin), autoForm: d.autoForm !== false}, // toggleable organiser-page extras (the cabin map is off unless switched on, Sept 2026; autoForm = their confirmation form is made the moment they accept, 6 Oct 2026)
+    features: {perPerson: true, depositDates: true, kids: true, cheapest: d.cheapest !== false, cabinMap: d.cabinMap !== false, freeRooms: false, vcNoConfRooms: false, venueCredit: d.venueCredit !== false, caterFuture: true, blockNoChurch: true, diningMealsOnly: true, marqueeCharged: true, roomOnlyDeposit: true, vcCabin: (typeof plGet === "function" && plGet("credit_cabin") !== null) ? plGet("credit_cabin") : ((d.vcCabin === null || d.vcCabin === undefined) ? 25 : d.vcCabin), autoForm: d.autoForm !== false}, // toggleable organiser-page extras (the cabin map is off unless switched on, Sept 2026; autoForm = their confirmation form is made the moment they accept, 6 Oct 2026)
     minStay: {},        // RMS minimum stays for the quoted rate: {itemId: {"2026-10-03": {s: 2, a: 0}}}, only nights with a rule
     staffShort: null,   // stays staff sent below the minimum on purpose: ["itemId|from|to", ...]
     staffOver: null,    // what staff put on beyond what RMS showed free, when they last saved: {itemId: {iso: n}, "venue:key": {iso: 1}}
@@ -16483,7 +16485,7 @@ function renderSettingsInner(){
   document.getElementById("s-body").value = d.body;
   document.getElementById("s-emailvia").value = getEmailVia();
   document.getElementById("s-cheapest").checked = d.cheapest !== false;
-  document.getElementById("s-cabmap").checked = d.cabinMap === true;
+  document.getElementById("s-cabmap").checked = d.cabinMap !== false;
   document.getElementById("s-venuecredit").checked = d.venueCredit !== false;
   document.getElementById("s-vc-cabin").value = vcNum_(d.vcCabin, VENUE_CREDIT_CABIN);
   document.getElementById("s-vc-site").value = vcNum_(d.vcCabin, VENUE_CREDIT_CABIN) / 2;
@@ -17318,9 +17320,8 @@ function cabinMapHTML(){
   });
   const anyYours = ids.some(id => ((m && m.held) || {})[id] && m.held[id].length);
   return '<div class="cb-sec cabmap" id="cabinMap"><h3>Where you would like to stay <span class="fmuted" style="font-weight:400">(optional)</span></h3>' +
-    '<div class="cabnote"><b>These are requests only, not a guarantee.</b> If your group has a preference, tap the cabins you would like, up to the number you have picked above. ' +
-      'We do our best to give you the cabins you request, but our team confirms the final cabin allocation closer to your stay, and it can change (for example if a cabin needs maintenance or other bookings move). ' +
-      'Your price is the same whichever cabins you are given.</div>' +
+    '<div class="cabbig" role="note"><i aria-hidden="true">⚠</i><span>We\'ll try our best to keep your group together, but we can\'t promise it.</span></div>' +
+    '<div class="cabnote">Tap the cabins you\'d like, up to the number picked above. <b>Requests only:</b> our team confirms cabins closer to your stay, and your price is the same whichever you get.</div>' +
     (m ? '' : '<p class="cb-hint">' + (asOrg()
         ? 'We could not check which cabins are free just now, so every cabin is shown. Request any you like and our team will check them.'
         : 'Availability for single cabins has not been checked yet. <button type="button" class="btn ghost" id="cabLoad">Check which cabins are free in RMS</button>') + '</p>') +
