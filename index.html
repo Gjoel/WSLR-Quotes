@@ -4481,11 +4481,11 @@ function schoolExtraPrice(id, level, S){ return id === "diet" ? schoolDietFor(le
 /* bed & breakfast is the base; every other meal is ticked on and priced per person for
    the days it is wanted, so a group can have dinner every night and one packed lunch. */
 /* The school prices from a date (Joel): stays arriving from Mon 27 Sep 2027 are $60 primary / $65 high school (3 Dec 2026)
-   with dinner $17; from 1 July 2028 $62 / $67, dinner $20, packed lunch $16 and the hot breakfast upgrade $12, the sit-down
-   lunch and the teas staying as they are (22 Dec 2026). A price list sheet row starting on or after a step's day wins. */
+   with dinner $17; from 1 July 2028 $62 / $67, dinner $20 and packed lunch $16; the sit-down lunch, the teas and the
+   hot breakfast upgrade ($17) stay as they are (22 Dec 2026). A price list sheet row starting on or after a step's day wins. */
 const SCHOOL_STEPS = [
   {from: "2027-09-27", base: {"Primary": 60, "High school": 65}, meals: {din2: 17}},
-  {from: "2028-07-01", base: {"Primary": 62, "High school": 67}, meals: {bf_hot: 12, mtea: 10, lunch_pack: 16, lunch_sit: 25, atea: 10, din2: 20}}
+  {from: "2028-07-01", base: {"Primary": 62, "High school": 67}, meals: {bf_hot: 17, mtea: 10, lunch_pack: 16, lunch_sit: 25, atea: 10, din2: 20}}
 ];
 const SCHOOL_RATE_CODE = {"Primary": "school_rate_primary", "High school": "school_rate_high"};
 function schoolBaseFor(level, iso){
