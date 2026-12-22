@@ -1546,7 +1546,7 @@
             <span class="fmuted">this quote only</span>
           </div>
           </div>
-          <label class="secitem"><input type="checkbox" id="f-feat-caterfuture"> <span><span class="sectitle">New catering prices for stays from <span class="cfFromWord">27 Sep 2027</span></span><span class="secwhy">when they arrive on or after that date, the meals take the new prices (from Settings when this quote was made; untick and tick to take today's Settings). A price typed on this quote still wins</span></span></label>
+          <label class="secitem"><input type="checkbox" id="f-feat-caterfuture"> <span><span class="sectitle">New catering prices for stays from <span class="cfFromWord">27 Sep 2027</span></span><span class="secwhy">when they arrive on or after a date, the meals take its new prices (from Settings when this quote was made; untick and tick to take today's Settings). A price typed on this quote still wins</span></span></label>
           <label class="secitem"><input type="checkbox" id="f-feat-diningmeals"> <span><span class="sectitle">Dining Room: meals free, booked days charged</span><span class="secwhy">their meals are served in the Dining Room at no charge, and it is theirs for the hours around each meal (after breakfast until mid-morning, and around lunch and dinner); booking it on the quote as a half or full day is for other times and is charged at the room's price, whatever meals are on the quote (15 Oct 2026). Quotes made before then are unticked: the Dining Room is free on every booked day once any meal is on the quote</span></span></label>
           <label class="secitem"><input type="checkbox" id="f-feat-roomdeposit"> <span><span class="sectitle">Deposit on a conference-room-only booking</span><span class="secwhy">with no cabins or sites on the quote, each conference room or space charged carries the rooms-only deposit (Settings, $100 by default; Rooms 1, 2 &amp; 3 combined count once; the Marquee and Dining Room carry none), never more than the booking total (15 Oct 2026). Quotes made before then are unticked: they were sent as &quot;no deposit&quot; and keep it</span></span></label>
           <label class="secitem" id="f-feat-freerooms-row"><input type="checkbox" id="f-feat-freerooms"> <span><span class="sectitle">Old rule: free conference room per 5 cabins</span><span class="secwhy">only for quotes sent before 7 Oct 2026 that promised it (6-10 cabins = 1 room, 11-15 = 2). Replaced by the venue credit, untick it if you switch this quote over</span></span></label>
@@ -1808,6 +1808,7 @@
         <label>From <input type="date" id="s-cf-from" class="pin" style="width:150px"></label>
       </div>
       <div id="s-cf-prices" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:6px 14px; font-size:13px"></div>
+      <p class="hint" id="s-cf-later" style="margin-top:8px"></p>
       <p class="hint" style="margin-top:8px">Shared with every computer. This sets what new quotes start with: each quote keeps the list it was made with. Quotes made before 7 Oct 2026 keep their prices unless "New catering prices" is ticked on their Prepare tab. Children 4–12 still pay half, and the dietary surcharge is not changed.</p>
     </div>
     <div class="card">
@@ -2028,6 +2029,11 @@ const DEFAULT_ITEM_BY_ID = {};
 const CATER_FUTURE = {from: "2027-09-27",   /* Monday 27 Sept 2027, same as the website (Joel, 9 Oct 2026; was 1 July 2027) */
   prices: {bf_hot: 33, bf_cont: 22, lunch_sit: 28, lunch_pack: 22, din2: 39, din1: 33,
            bf_pack: 20, mtea: 10, atea: 10}};   /* the pack and the teas stay the same (Joel, 15 Oct 2026) */
+/* every rise after that one, in date order (Joel, 22 Dec 2026: stays arriving from 1 July 2028; the teas stay $10).
+   A quote keeps them in caterSched.later; one made before 22 Dec 2026 has none and keeps its first rise. */
+const CATER_LATER = [
+  {from: "2028-07-01", prices: {bf_hot: 34, bf_cont: 23, bf_pack: 22, lunch_sit: 29, lunch_pack: 23, din2: 40, din1: 34, mtea: 10, atea: 10}}
+];
 let CF_HOUSE_CACHE = null;
 function caterFutureHouse(){
   if(PL.fut) return JSON.parse(JSON.stringify(PL.fut));   // the price list sheet (16 Oct 2026)
@@ -2041,7 +2047,7 @@ function caterFutureHouse(){
     if(v === null || v === "") delete prices[k];
     else if(isFinite(Number(v)) && Number(v) >= 0) prices[k] = Number(v);
   });
-  CF_HOUSE_CACHE = {from: from, prices: prices};
+  CF_HOUSE_CACHE = {from: from, prices: prices, later: CATER_LATER.filter(s => s.from > from)};
   setTimeout(() => { CF_HOUSE_CACHE = null; }, 0);
   return JSON.parse(JSON.stringify(CF_HOUSE_CACHE));
 }
@@ -2049,6 +2055,13 @@ function caterFutureSched(){
   const q = (typeof Q !== "undefined" && Q) ? Q.caterSched : null;
   return (q && q.from && q.prices) ? q : caterFutureHouse();
 }
+/* a schedule's price lists in date order, and the words for their dates ("27 Sep 2027 and 1 Jul 2028") */
+function caterSteps(sched){
+  if(!sched || !sched.from || !sched.prices) return [];
+  return [sched].concat(Array.isArray(sched.later) ? sched.later : []).filter(s => s && s.from && s.prices)
+    .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+}
+function caterStepWords(sched){ return caterSteps(sched).map(s => shortDateY(s.from)).join(" and "); }
 DEFAULT_RATE_GROUPS.forEach(g => g.items.forEach(it => { DEFAULT_ITEM_BY_ID[it.id] = it; }));
 const CUSTOM_ITEM = {id:"custom", name:"Custom item (type your own)", unit:"flat", price:0, custom:true, meal:true};
 let RATE_GROUPS = [];
@@ -2063,7 +2076,7 @@ let ITEM_GROUP = {};
    A quote's own prices (typed on it, its rate card snapshot, its catering schedule) never change,
    and the organiser's page never reads it. Read with Google's script answer (a plain fetch is
    refused), kept in this browser, read again after an hour; never read = the built-in prices. */
-const PRICE_SHEET_DEFAULT = "1hB6ncEhDj977z2eoF0am-lLmgtLbeI_y";
+const PRICE_SHEET_DEFAULT = "1Sg0eaAMRXym1rWJVv3hOAipsku5uwE_Uz3DY2kcPrD4";   // 22 Dec 2026: Joel's Google Sheet; the Excel copy it pointed at is gone from Drive
 const PL_KEY = "wslr_price_list_v1";
 const PL = {rows: [], at: "", err: "", busy: false, fut: null};
 /* rate card ids -> price list codes (venue ids get _full / _half from the sheet) */
@@ -2124,6 +2137,14 @@ function plGet(code, iso){
   PL.rows.forEach(r => { if(r[0] === code && r[2] <= d && (best === null || r[2] >= bf)){ best = r[1]; bf = r[2]; } });
   return best;
 }
+/* the house price for a code on a day: the sheet's row or the built-in step, whichever starts later (the sheet's own on
+   the same day), so a rise that is not on the sheet yet still applies. steps: [{from, v}] */
+function plDated(code, iso, steps){
+  let v = null, from = "", sv = null, sf = "";
+  (steps || []).forEach(s => { if(s.v !== undefined && s.v !== null && s.from <= iso && s.from >= from){ v = s.v; from = s.from; } });
+  PL.rows.forEach(r => { if(r[0] === code && r[2] <= iso && (sv === null || r[2] >= sf)){ sv = r[1]; sf = r[2]; } });
+  return sv !== null && (v === null || sf >= from) ? sv : v;
+}
 function plLoadCache(){
   if(!PL_ON) return;
   try { const c = JSON.parse(localStorage.getItem(PL_KEY) || "null"); if(c && Array.isArray(c.rows) && c.id === plSheetId()){ PL.rows = c.rows; PL.at = c.at || ""; } } catch(e) {}
@@ -2174,14 +2195,18 @@ function plApply(){
   const bc = plGet("bond_per_cabin"), bm = plGet("bond_minimum");
   if(bc !== null) BOND_PER_CABIN = bc;
   if(bm !== null) BOND_MIN = bm;
-  /* the later catering prices: the first date after today a catering price changes, and every catering price on it */
-  const today = plToday();
-  const later = PL.rows.filter(r => /^catering_/.test(r[0]) && r[2] > today).map(r => r[2]).sort()[0];
-  if(later){
+  /* the later catering prices: every date a catering price changes, and every catering price on it (22 Dec 2026; it was
+     the first date only, so a second rise waited until the first had passed) */
+  const today = plToday(), built = [CATER_FUTURE].concat(CATER_LATER);
+  const dates = built.map(s => s.from).concat(PL.rows.filter(r => /^catering_/.test(r[0]) && (r[2] > today || r[2] >= CATER_FUTURE.from)).map(r => r[2]))
+    .filter((d, i, a) => a.indexOf(d) === i).sort();
+  const lists = dates.map(from => {
     const prices = {};
-    Object.keys(PL_RATE).forEach(id => { if(/^catering_/.test(PL_RATE[id])){ const v = plGet(PL_RATE[id], later); if(v !== null) prices[id] = v; } });
-    PL.fut = {from: later, prices: prices};
-  } else PL.fut = null;
+    Object.keys(PL_RATE).forEach(id => { if(/^catering_/.test(PL_RATE[id])){
+      const v = plDated(PL_RATE[id], from, built.map(s => ({from: s.from, v: s.prices[id]}))); if(v !== null) prices[id] = v; } });
+    return {from: from, prices: prices};
+  });
+  PL.fut = Object.assign({}, lists[0], {later: lists.slice(1)});
   CF_HOUSE_CACHE = null;
 }
 /* the house key dates (deposit, part payment, balance) from the sheet: a quote's own still wins */
@@ -4452,38 +4477,78 @@ const SCHOOL_EXTRAS_ON = ["diet"];
    sets high school. A quote keeps the price it was made with until its school package is saved again. */
 const SCHOOL_DIET = {"Primary": 5, "High school": 10};
 function schoolDietFor(level){ return SCHOOL_DIET[level] !== undefined ? SCHOOL_DIET[level] : SCHOOL_EXTRAS.diet; }
-function schoolExtraPrice(id, level){ return id === "diet" ? schoolDietFor(level) : SCHOOL_EXTRAS[id]; }
+function schoolExtraPrice(id, level, S){ return id === "diet" ? schoolDietFor(level) : (schoolMealAdd(S, id) || SCHOOL_EXTRAS[id]); }
 /* bed & breakfast is the base; every other meal is ticked on and priced per person for
    the days it is wanted, so a group can have dinner every night and one packed lunch. */
-/* 3 Dec 2026 (Joel): school stays arriving on or after Mon 27 Sep 2027 (the catering rise date)
-   are $60 primary / $65 high school. The price list sheet wins when it has its own rows for
-   school_rate_primary / school_rate_high dated on or after that day. */
-const SCHOOL_RATE_LATER = {from: "2027-09-27", base: {"Primary": 60, "High school": 65}};
+/* The school prices from a date (Joel): stays arriving from Mon 27 Sep 2027 are $60 primary / $65 high school (3 Dec 2026)
+   with dinner $17; from 1 July 2028 $62 / $67, dinner $20, packed lunch $16 and the hot breakfast upgrade $12, the sit-down
+   lunch and the teas staying as they are (22 Dec 2026). A price list sheet row starting on or after a step's day wins. */
+const SCHOOL_STEPS = [
+  {from: "2027-09-27", base: {"Primary": 60, "High school": 65}, meals: {din2: 17}},
+  {from: "2028-07-01", base: {"Primary": 62, "High school": 67}, meals: {bf_hot: 12, mtea: 10, lunch_pack: 16, lunch_sit: 25, atea: 10, din2: 20}}
+];
 const SCHOOL_RATE_CODE = {"Primary": "school_rate_primary", "High school": "school_rate_high"};
 function schoolBaseFor(level, iso){
   const d = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso : ((typeof Q !== "undefined" && Q && Q.dateStart) || "");
-  if(d && d >= SCHOOL_RATE_LATER.from && SCHOOL_RATE_LATER.base[level] !== undefined){
-    const code = SCHOOL_RATE_CODE[level];
-    const sheetLater = PL.rows.length && PL.rows.some(r => r[0] === code && r[2] >= SCHOOL_RATE_LATER.from);
-    if(sheetLater){ const v = plGet(code, d); if(v !== null) return v; }
-    return SCHOOL_RATE_LATER.base[level];
+  const code = SCHOOL_RATE_CODE[level], today = plToday();
+  if(d && (SCHOOL_STEPS.some(s => s.from <= d && s.base[level] !== undefined) || PL.rows.some(r => r[0] === code && r[2] > today && r[2] <= d))){
+    const v = plDated(code, d, SCHOOL_STEPS.map(s => ({from: s.from, v: s.base[level]})));
+    if(v !== null) return v;
   }
   return Number(schoolCfg().base[level]) || 0;
 }
-/* the template's words: today's price, and the later one when it is different */
+/* the template's words: today's price, and each later one that is different */
 function schoolRateWords(level){
-  const now = schoolBaseFor(level, plToday()), later = schoolBaseFor(level, SCHOOL_RATE_LATER.from);
-  return money0(now) + "pp" + (later !== now ? " (" + money0(later) + "pp from " + shortDateY(SCHOOL_RATE_LATER.from) + ")" : "");
+  const today = plToday(), now = schoolBaseFor(level, today), later = [];
+  let last = now;
+  SCHOOL_STEPS.forEach(s => { const v = schoolBaseFor(level, s.from); if(s.from > today && v !== last){ later.push(money0(v) + "pp from " + shortDateY(s.from)); last = v; } });
+  return money0(now) + "pp" + (later.length ? " (" + later.join(", ") + ")" : "");
+}
+/* what the meals on a school package cost for a stay arriving on a day ({id: $}). Each quote keeps its own list
+   (Q.school.mealPer, 22 Dec 2026); one made before that has none and keeps the prices every quote had then. */
+const SCHOOL_MEALS_2026 = {bf_hot: 17, mtea: 10, lunch_pack: 15, lunch_sit: 25, atea: 10, din2: 14};
+function schoolMealList(iso){
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso : plToday(), out = {};
+  Object.keys(SCHOOL_MEALS_2026).forEach(id => {
+    out[id] = plDated(PL_SCHOOL[id], d, [{from: "", v: SCHOOL_MEALS_2026[id]}].concat(SCHOOL_STEPS.map(s => ({from: s.from, v: s.meals[id]}))));
+  });
+  return out;
+}
+function schoolMealAdd(S, id){
+  const list = (S && S.mealPer && typeof S.mealPer === "object") ? S.mealPer : SCHOOL_MEALS_2026;
+  return Number(list[id]) || 0;
+}
+/* the quote's meal prices follow its dates, but only when the arrival crosses a day the prices change: a quote moved
+   within the same price list keeps what it was made with. was: the arrival before the move, for a quote without mealFor */
+function schoolMealsFollow(was){
+  const S = Q.school, from = S.mealFor !== undefined ? S.mealFor : was;
+  if(from === undefined || from === Q.dateStart) return false;
+  const now = schoolMealList(Q.dateStart);
+  const moved = JSON.stringify(schoolMealList(from)) !== JSON.stringify(now);
+  if(moved) S.mealPer = now;
+  if(moved || S.mealFor !== undefined) S.mealFor = Q.dateStart;
+  return moved;
 }
 /* a package on the house rate follows the quote's dates: moving the arrival across
-   27 Sep 2027 moves the price. It only changes when the dates change, so a quote that
+   27 Sep 2027 or 1 Jul 2028 moves the price. It only changes when the dates change, so a quote that
    was sent keeps its price when it is opened again. */
-function schoolRateFollow(){
-  if(CLIENT_MODE || quoteLocked() || !Q.school || !Q.school.house || !Q.school.level || !Q.dateStart) return;
-  if(Q.school.houseFor === Q.dateStart) return;
-  const b = schoolBaseFor(Q.school.level, Q.dateStart);
-  if(b > 0) Q.school.base = b;
-  Q.school.houseFor = Q.dateStart;
+function schoolRateFollow(was){
+  if(CLIENT_MODE || quoteLocked() || !Q.school || !Q.school.level || !Q.dateStart) return false;
+  let moved = schoolMealsFollow(was);
+  if(Q.school.house && Q.school.houseFor !== Q.dateStart){
+    const b = schoolBaseFor(Q.school.level, Q.dateStart);
+    if(b > 0 && b !== Number(Q.school.base)){ Q.school.base = b; moved = true; }
+    Q.school.houseFor = Q.dateStart;
+  }
+  return moved;
+}
+/* the package's lines, meals and wording again at its prices now, with the cabins left as they are */
+function schoolReline(){
+  const keepWas = Q.school.keepRooms;
+  schoolNumbers(Object.assign({}, Q.school, {keepRooms: true}), Q.school.counts);
+  if(keepWas === undefined) delete Q.school.keepRooms; else Q.school.keepRooms = keepWas;
+  const fn = document.getElementById("f-notes");
+  if(fn && document.activeElement !== fn) fn.value = Q.notes;
 }
 /* "Primary school group" / "High school group": the level already says "school" on one
    of them, so it is not said twice */
@@ -4573,7 +4638,7 @@ function schoolPricing(S, counts){
   SCHOOL_MEAL_ADDONS.forEach(m => {
     const sel = meals[m.id];
     if(!sel || !sel.days.length) return;
-    const add = Number((S.rates || {})[m.id]) > 0 ? Number(S.rates[m.id]) : m.add;
+    const add = Number((S.rates || {})[m.id]) > 0 ? Number(S.rates[m.id]) : schoolMealAdd(S, m.id);
     rows.push({id: m.id, label: m.label, per: add, days: sel.days.length, unit: m.kind === "night" || m.kind === "morning" ? m.kind : "day",
                dates: sel.days.slice().sort(), amount: t.charged * add * sel.days.length});
   });
@@ -4853,7 +4918,8 @@ function schoolNumbers(sc, counts){
     if(id === "bf_cont") return;
     setCat(id, "on", false);
     setCat(id, "lock", false);
-    if(SCHOOL_EXTRAS[id] !== undefined) setCat(id, "price", schoolExtraPrice(id, sc.level));
+    delete Q.catalog[id].per;
+    if(SCHOOL_EXTRAS[id] !== undefined) setCat(id, "price", schoolExtraPrice(id, sc.level, sc));
   });
   if(RATE.bf_cont){
     setCat("bf_cont", "on", true);
@@ -4869,6 +4935,7 @@ function schoolNumbers(sc, counts){
     setCat(r.id, "on", true);
     setCat(r.id, "price", 0);
     setCat(r.id, "lock", true);
+    setCat(r.id, "per", r.per);   // what the package charges a head for it, for the invoice tool (22 Dec 2026)
     Q.sel.cater[r.id] = {ppl: t.people, days: r.days};
   });
   Q.notes = schoolNotes(pack) + "\n\nYour rooming:\n" +
@@ -4901,11 +4968,11 @@ function schoolMealsHTML(S, cls){
   return '<div class="sgmeals">' + SCHOOL_MEAL_ADDONS.map(m => {
     const sel = meals[m.id];
     const own = Number((S.rates || {})[m.id]) > 0;
-    const add = own ? Number(S.rates[m.id]) : m.add;
+    const list = schoolMealAdd(S, m.id), add = own ? Number(S.rates[m.id]) : list;
     const priceHTML = canPrice
       ? ' <span class="sgadd">+$<input type="number" class="sgMealPrice" min="0" step="0.5" data-meal="' + esc(m.id) + '" data-src="' + esc(cls) + '" value="' + add + '"' +
-          ' title="The price per person on this quote. Clear it to go back to the price list (' + money0(m.add) + ')." aria-label="' + esc(m.label) + ' price per person"> per person per ' + m.kind + '</span>' +
-          (own ? ' <span class="sgown">price for this quote · price list ' + money0(m.add) + '</span>' : '')
+          ' title="The price per person on this quote. Clear it to go back to the price list (' + money0(list) + ')." aria-label="' + esc(m.label) + ' price per person"> per person per ' + m.kind + '</span>' +
+          (own ? ' <span class="sgown">price for this quote · price list ' + money0(list) + '</span>' : '')
       : (showPrices ? ' <span class="sgadd">+' + money0(add) + ' per person per ' + m.kind + '</span>' : '');
     return '<div class="sgmeal' + (sel ? ' on' : '') + '">' +
       '<label class="sgmealhead"><input type="checkbox" class="sgMealTick" data-meal="' + esc(m.id) + '" data-src="' + esc(cls) + '"' + (sel ? ' checked' : '') + '>' +
@@ -4917,17 +4984,17 @@ function schoolMealsHTML(S, cls){
 }
 /* a typed meal price into a school package's rates: blank, 0 or the price list's own figure
    clears it (a meal left off is unticked, not priced at $0) */
-function schoolRatesWith(rates, id, typed){
+function schoolRatesWith(rates, id, typed, S){
   const m = schoolAddon(id);
   const out = Object.assign({}, rates || {});
   const n = Math.round((Number(typed) || 0) * 100) / 100;
-  if(!m || String(typed).trim() === "" || !(n > 0) || n === m.add) delete out[id]; else out[id] = n;
+  if(!m || String(typed).trim() === "" || !(n > 0) || n === schoolMealAdd(S, id)) delete out[id]; else out[id] = n;
   return Object.keys(out).length ? out : null;
 }
 function schoolMealPrice(id, typed){
   const S = Q.school;
   if(!S) return;
-  Q.school = Object.assign({}, S, {rates: schoolRatesWith(S.rates, id, typed)});
+  Q.school = Object.assign({}, S, {rates: schoolRatesWith(S.rates, id, typed, S)});
   schoolNumbers(Q.school, Q.school.counts);
 }
 /* turn a meal on or off, or tap one of its days */
@@ -5080,7 +5147,7 @@ function applySchoolTemplate(sc){
     packName: sc.packName || "", rates: Object.assign({}, prevS.level === sc.level ? (prevS.rates || {}) : {}, sc.rates || {}), keepRooms: keepDefault,
     per: {student: perNow.perStudent, teacher: perNow.perTeacher, driver: perNow.perDriver},
     teachersOwn: sc.teachersOwn !== undefined ? sc.teachersOwn : (prevS.teachersOwn !== undefined ? prevS.teachersOwn : true)},
-    {meals: Object.keys(schoolMealsOf(sc)).length ? schoolMealsOf(sc) : schoolMealsOf(prevS)});
+    {meals: Object.keys(schoolMealsOf(sc)).length ? schoolMealsOf(sc) : schoolMealsOf(prevS), mealPer: schoolMealList(Q.dateStart)});
   /* a school camp has dinner unless someone says otherwise */
   if(!Object.keys(pack.meals).length && !prevS.level && schoolAddon("din2")) pack.meals = {din2: {days: schoolMealDays("night")}};
   const dlg = document.createElement("div");
@@ -5148,7 +5215,7 @@ function applySchoolTemplate(sc){
       paint();
     }));
     dlg.querySelectorAll('.sgMealPrice[data-src="dlg"]').forEach(el => el.addEventListener("change", e => {
-      pack = Object.assign({}, pack, {rates: schoolRatesWith(pack.rates, e.target.dataset.meal, e.target.value)});
+      pack = Object.assign({}, pack, {rates: schoolRatesWith(pack.rates, e.target.dataset.meal, e.target.value, pack)});
       paint();
     }));
     dlg.querySelectorAll('.sgday[data-src="dlg"]').forEach(el => el.addEventListener("click", e => {
@@ -5262,7 +5329,7 @@ function buildSchoolQuote(sc, counts){
   });
   Object.keys(SCHOOL_EXTRAS).forEach(id => {
     if(!RATE[id]) return;
-    setCat(id, "price", schoolExtraPrice(id, sc.level));
+    setCat(id, "price", schoolExtraPrice(id, sc.level, sc));
     setCat(id, "on", SCHOOL_EXTRAS_ON.indexOf(id) >= 0);
   });
   /* the per-room numbers are set BEFORE the rooming is worked out, so schoolGroups()
@@ -5270,8 +5337,9 @@ function buildSchoolQuote(sc, counts){
   const per = (sc.per && typeof sc.per === "object") ? sc.per : ((Q.school || {}).per || null);
   const baseNow = Number(sc.base) || schoolBaseRate(sc);
   const onHouse = baseNow === schoolBaseFor(sc.level);
+  sc = Object.assign({}, sc, {mealPer: sc.mealPer || schoolMealList(Q.dateStart)});
   Q.school = Object.assign({}, Q.school, {level: sc.level, base: baseNow, house: onHouse, houseFor: onHouse ? (Q.dateStart || "") : "", meals: schoolMealsOf(sc),
-    rates: sc.rates || null, packName: sc.packName || "", teachersOwn: sc.teachersOwn !== false, keepRooms: keep, per: per});
+    rates: sc.rates || null, mealPer: sc.mealPer, mealFor: Q.dateStart || "", packName: sc.packName || "", teachersOwn: sc.teachersOwn !== false, keepRooms: keep, per: per});
   /* deposit + final payment only (kdCfg); staff can still type a part payment on Prepare.
      The 0% is written into the quote's own rules too, as the server (Deposit.gs depRules_,
      part payment reminders) reads q.kdCfg */
@@ -5722,8 +5790,10 @@ function caterFutureApplies(){
 }
 function caterFuturePrice(id){
   if(!caterFutureApplies()) return null;
-  const v = caterFutureSched().prices[id];
-  return (v === undefined || v === null) ? null : Number(v);
+  /* the latest list in force on the day they arrive (22 Dec 2026: there can be several) */
+  let v = null;
+  caterSteps(caterFutureSched()).forEach(s => { if(s.from <= Q.dateStart && s.prices[id] !== undefined && s.prices[id] !== null) v = Number(s.prices[id]); });
+  return v;
 }
 function catEntry(id){
   const it = RATE[id] || {};
@@ -10021,11 +10091,9 @@ function schoolFollowDates(prev){
     });
     Q.school = Object.assign({}, S, {meals: meals});
   }
-  const keepWas = Q.school.keepRooms;
-  schoolNumbers(Object.assign({}, Q.school, {keepRooms: true}), Q.school.counts);
-  if(keepWas === undefined) delete Q.school.keepRooms; else Q.school.keepRooms = keepWas;
-  const fn = document.getElementById("f-notes");
-  if(fn && document.activeElement !== fn) fn.value = Q.notes;
+  /* 22 Dec 2026: the new dates' prices first, so the charge lines take them too (they kept the old rate until the next edit) */
+  schoolRateFollow(prev.start);
+  schoolReline();
 }
 /* the staff "First day" / "Last day" boxes on a school quote: the dates from before the edit,
    held until the box is left (its change event), so the meals follow once, not per keystroke */
@@ -17575,7 +17643,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
 
 /* ---------- form bindings ---------- */
 function softRefresh(){ renderChurchFlag(); autosaveDraft(); renderBondField(); renderRoomDisc(); renderPrep(); renderSecBoxes(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
-function refresh(){ blockSync(); renderChurchBlock(); renderChurchFlag(); recurSync(); schoolRateFollow(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
+function refresh(){ blockSync(); renderChurchBlock(); renderChurchFlag(); recurSync(); if(schoolRateFollow() && schoolOn()) schoolReline(); renderRecurBox(); kitchenSchedule(); Object.keys((Q.sel && Q.sel.venueDays) || {}).forEach(syncVenueCount); autosaveDraft(); renderBondField(); renderRoomDisc(); renderResLink(); renderLockSwitch(); renderPrep(); renderSecBoxes(); renderLines(); renderTotals(); renderClient(); renderPipeline(); renderTotalsCheck(); }
 
 
 /* ---------- quoting on a booking already in RMS ----------
@@ -18066,7 +18134,7 @@ function syncForm(){
   document.getElementById("f-feat-caterfuture").checked = caterFutureOn();
   document.getElementById("f-feat-diningmeals").checked = diningMealsOnlyOn();
   document.getElementById("f-feat-roomdeposit").checked = roomOnlyDepositOn();
-  document.querySelectorAll(".cfFromWord").forEach(el => { el.textContent = shortDateY(caterFutureSched().from); });
+  document.querySelectorAll(".cfFromWord").forEach(el => { el.textContent = caterStepWords(caterFutureSched()); });
   ["cabin", "site"].forEach(k => {
     const el = document.getElementById("f-vc-" + k);
     if(document.activeElement !== el) el.value = vcRates()[k];
@@ -18325,6 +18393,9 @@ function renderCaterFutureSettings(){
   const sc = caterFutureHouse();
   const fromEl = document.getElementById("s-cf-from");
   if(document.activeElement !== fromEl) fromEl.value = sc.from;
+  const later = document.getElementById("s-cf-later");
+  if(later) later.innerHTML = caterSteps(sc).slice(1).map(s => "<b>Then for stays arriving from " + esc(shortDateY(s.from)) + ":</b> " +
+    caterItems().filter(it => it.id !== "diet" && s.prices[it.id] !== undefined).map(it => esc(it.name) + " " + money0(s.prices[it.id])).join(", ") + ".").join("<br>") + (caterSteps(sc).length > 1 ? " Changed on the price list sheet." : "");
   const box = document.getElementById("s-cf-prices");
   if(box.contains(document.activeElement)) return;
   box.innerHTML = caterItems().filter(it => it.id !== "diet").map(it =>
