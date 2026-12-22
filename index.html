@@ -11106,6 +11106,8 @@ function wslrDepositInvoiceHtml(d) {
   if (bill) h += "<div class=\"terms\">This is not a tax invoice. It shows your whole booking as it stands today, priced from your current selection. The amounts due and their dates are in the payment plan above; the final account is prepared before arrival and may change if numbers change. Group bookings are held subject to our group booking terms, which were provided with your quote.</div>";
   else h += "<div class=\"terms\">Please pay by the due date and quote " + e(ref || "your quote number") + " as the payment reference. Your booking is held as unconfirmed until this deposit is received, and the deposit is credited to your final account. Group bookings are held subject to our group booking terms, which were provided with your quote.</div>";
   h += "<div class=\"terms\" style=\"margin-top:6px\">" + (bill ? "Full current bill" + (d.quoteNum ? " for quote " + e(d.quoteNum) : "") : "Deposit invoice" + (/\d/.test(String(d.number || "")) ? " " + e(d.number) : "")) + (d.preparedBy ? ", prepared by " + e(d.preparedBy) : "") + ", " + e(d.date || "") + ". " + e(biz.name) + ".</div>";
+  /* Joel 22 Dec 2026: the ownership clause on everything a guest gets before paying */
+  h += "<div class=\"terms own\" style=\"margin-top:6px;font-size:7pt;line-height:1.35\"><b>Acknowledgements of Ownership:</b> Wollongong Surf Leisure Resort (WSLR) respectfully acknowledges the Dharawal people as the traditional custodians of the land on which we welcome all people to Wollongong. Wollongong City Council is the modern day owner of this land and provides WSLR with operating approval where, for over 40 years, we have welcomed and served our guests. WSLR respectfully advises that if it is ever without approval to operate on this land, reservations unable to be honoured would be necessarily cancelled and fully refunded in full settlement of those reservations.</div>";
   h += "</div></div></body></html>";
   return h;
 }
@@ -11907,6 +11909,11 @@ function onePageLinksHTML(){
     '<div class="onenote">Your accommodation and the conference rooms, catering and the menu, children’s pricing, check-in and check-out, final numbers, the deposit and cancellation conditions, and what we ask of your group. Would you rather have these on paper? Tell us and we will send them.</div>' +
   '</div>';
 }
+/* Joel 22 Dec 2026: the ownership clause prints on the one-page quote too (same wording as the section) */
+function onePageOwnershipHTML(){
+  const s = resolvedSections().find(x => x.id === "ownership");
+  return s ? '<div class="own"><b>' + esc(s.title) + ':</b> ' + esc(s.text) + '</div>' : '';
+}
 function onePageQuoteHtml(ed){
   /* ed: an edited printout (Edit & print, 26 Oct 2026); without it, the quote as it is */
   const t = ed ? peTotals(ed) : totals();
@@ -11966,6 +11973,7 @@ function onePageQuoteHtml(ed){
     '.onelink .u{color:#1f5fae;word-break:break-all}' +
     '.onenote{font-size:8.5px;color:#6b7580;line-height:1.45;margin-top:5px}' +
     '.foot{margin-top:10px;padding-top:7px;border-top:1px solid #cfd6dd;font-size:8.5px;color:#6b7580;line-height:1.5;text-align:center}' +
+    '.own{margin-top:8px;font-size:7.5px;color:#6b7580;line-height:1.4}' +
     '.pgno{position:absolute;right:13mm;bottom:4mm;font-size:7.5px;color:#6b7580}' +
     '@page{size:A4;margin:0}' +
     '@media print{body{padding:0!important}}' +
@@ -11996,6 +12004,7 @@ function onePageQuoteHtml(ed){
     (notes ? '<div class="msg"><b>You told us:</b> ' + esc(notes) + '</div>' : '') +
     (ed ? (ed.notes || []).filter(n => String(n || '').trim()).map(n => '<div class="msg enote"><b>Note:</b> ' + esc(n).replace(/\n/g, '<br>') + '</div>').join('') : '') +
     onePageLinksHTML() +
+    onePageOwnershipHTML() +
     '<div class="foot">' + VENUE + ' · ' + VENUE_ADDR1 + ', ' + VENUE_ADDR2 + ' · ' + VENUE_ABN +
       ' · Phone ' + VENUE_PHONE + ' · ' + VENUE_EMAIL + '<br>' +
       'To accept this quote, reply to the email it came with and we will take care of the rest.</div>' +
