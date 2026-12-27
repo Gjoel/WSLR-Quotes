@@ -1781,7 +1781,7 @@
           <option value="links">Short PDF &mdash; link to the code of conduct &amp; group information</option>
           <option value="onepage">One page &mdash; the whole quote on a single sheet</option>
         </select>
-        <span class="secwhy" style="display:block; margin-top:6px">any one quote can still be changed beside its Download PDF button</span></label>
+        <span class="secwhy" style="display:block; margin-top:6px">one page unless changed here; any one quote can still be changed beside its Download PDF button. Until something is picked here, the organiser's own link downloads the full PDF</span></label>
       <div class="kdcfg" style="margin-top:10px">
         <label class="kdwide"><span class="kdlab">Important group information</span><span class="kdrow"><input type="url" id="s-infourl" placeholder="https://www.wslr.com.au/important-group-information/" style="width:100%"></span></label>
       </div>
@@ -11825,7 +11825,13 @@ function pdfMode(){
   if(f.pdfLinks !== undefined && f.pdfLinks !== null) return f.pdfLinks ? "links" : "full";
   const d = getDefaults() || {};
   if(PDF_MODES.indexOf(d.pdfMode) >= 0) return d.pdfMode;
-  return d.pdfLinks ? "links" : "full";
+  return pdfModeUnset(d);
+}
+/* nothing chosen on the quote or in Settings: staff print the one page sheet (Joel, 28 Dec 2026);
+   the organiser's own link still downloads the full PDF */
+function pdfModeUnset(d){
+  if(d.pdfLinks) return "links";
+  return CLIENT_MODE ? "full" : "onepage";
 }
 function pdfLinksOn(){ return pdfMode() !== "full"; }
 /* which page, if any, covers a section well enough to link to it instead */
@@ -16573,7 +16579,7 @@ function renderSettingsInner(){
   document.getElementById("s-qlink").value = d.quoteLinkBase || "";
   renderQlinkNote();
   document.getElementById("s-infourl").value = (d.infoUrl === undefined ? GUEST_INFO_URL_DEFAULT : d.infoUrl) || "";
-  document.getElementById("s-pdfmode").value = PDF_MODES.indexOf(d.pdfMode) >= 0 ? d.pdfMode : (d.pdfLinks ? "links" : "full");
+  document.getElementById("s-pdfmode").value = PDF_MODES.indexOf(d.pdfMode) >= 0 ? d.pdfMode : pdfModeUnset(d);
   renderRcEditor();
   renderFixedRates();
   renderSecEditor();
