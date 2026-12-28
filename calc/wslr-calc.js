@@ -77,7 +77,7 @@
     {key: 'fr5',  name: 'Conference Room 5',         col: 'Room 5',      cap: 'Up to 45 people · a separate room',                        full: 300,  half: 150, conf: true, scene: 'vlAL'},
     {key: 'aud',  name: 'Auditorium',                col: 'Auditorium',  cap: 'Up to 500 people · 30m × 15m',                              full: 1000, half: 500, conf: true, scene: 'wVBg'},
     {key: 'marq', name: 'Marquee',                   col: 'Marquee',     cap: 'Up to 160 people',                                          full: 150,  half: 75,  scene: 'xnDz'},
-    {key: 'din',  name: 'Dining Room',               col: 'Dining Room', cap: 'Up to 120 people · several sittings, shared with other groups', full: 500, half: 250, shared: 3, scene: 'yoEz'}
+    {key: 'din',  name: 'Dining Room',               col: 'Dining Room', cap: 'Up to 180 people · several sittings, shared with other groups', full: 500, half: 250, shared: 3, scene: 'yoEz'}
   ];
   /* one complimentary conference room per 5 cabins from 6 cabins (6-10 = 1, 11-15 = 2 ...),
      given to the rooms in this order, for every day they are booked. The Auditorium only
