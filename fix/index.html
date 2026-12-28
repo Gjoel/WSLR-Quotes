@@ -394,12 +394,12 @@ function wireNames(id, many, cb) {
   }; });
 }
 function namesOn(id) { return $(id) ? Array.prototype.map.call($(id).querySelectorAll('.on'), function (b) { return b.getAttribute('data-n'); }) : []; }
-function offWords(n) { var f = (opts().off || {}); return n in f ? n + ' is off today. ' + (f[n] ? 'The text goes ' + dayOf(f[n]) + ' at 7am.' : 'The text waits until they are back.') : ''; }   // 1.21
+function offWords(n) { var f = (opts().off || {}), l = opts().later || {}, d = n in f ? f[n] : l[n]; return n in f || n in l ? (n in f ? n + ' is off today. ' : 'After hours. ') + (d ? 'The text to ' + n + ' goes ' + dayOf(d) + ' at 8am.' : 'The text waits until they are back.') : ''; }   // 1.29: texts go 8am to 5pm
 function jobHint(to) { var t = opts().texts, aw = opts().away || {}; return to && to in aw ? to + ' is on leave' + (aw[to] ? ', back ' + dayOf(aw[to]) : '') + '.' + (t ? ' No text goes to them.' : '') : !t || !to ? '' : t.jobs.indexOf(to) >= 0 ? offWords(to) || to + ' gets a text about it.' : to + ' is not set up for texts.'; }
 function dayOf(iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; }
 function tellNames() { var t = opts().texts; return t ? t.tell.slice() : []; }
 function tellDone(tell) { var t = opts().texts; return !!t && tell.every(function (n) { return t.priority.indexOf(n) >= 0; }); }   // Priority texts them anyway
-function priHint() { var t = opts().texts; if (t && !t.priority.length) return 'Nobody is set to hear about every job today, so it texts nobody by itself. Give it to somebody at work.'; return t && t.priority.length ? 'Texts ' + andList(t.priority) + ' straight away.' : 'Goes to the top of the maintenance team\'s list.'; }
+function priHint() { var t = opts().texts, nx = opts().next; if (t && nx) return (t.priority.length ? 'Texts ' + andList(t.priority) + ' ' + dayOf(nx) + ' at 8am. ' : '') + 'No texts go between 5pm and 8am: phone Craig or Steve if it cannot wait.'; if (t && !t.priority.length) return 'Nobody is set to hear about every job today, so it texts nobody by itself. Give it to somebody at work.'; return t && t.priority.length ? 'Texts ' + andList(t.priority) + ' straight away.' : 'Goes to the top of the maintenance team\'s list.'; }
 function extraHtml() {
   if (!pin()) return '';
   var o = opts(), tell = tellNames();
@@ -684,7 +684,7 @@ function goLog() {
 }
 function renderLog() {
   $('main').innerHTML = '<div class="setw"><div class="formhead"><h2>Texts sent</h2><button type="button" class="ghost" id="logBack">‹ Back to Settings</button></div><div id="setMsg">' + setMsg() + '</div>'
-    + (H.wait && H.wait.length ? '<div class="card one" style="padding:12px 18px;margin-bottom:12px"><b>Waiting to go at 7am</b>' + H.wait.map(function (x) { return '<div>' + esc(x.to || 'Whoever hears about every job') + ': ' + esc(x.job) + ', ' + dayOf(x.day) + '</div>'; }).join('') + '</div>' : '')
+    + (H.wait && H.wait.length ? '<div class="card one" style="padding:12px 18px;margin-bottom:12px"><b>Waiting to go at 8am</b>' + H.wait.map(function (x) { return '<div>' + esc(x.to || 'Whoever hears about every job') + ': ' + esc(x.job) + ', ' + dayOf(x.day) + '</div>'; }).join('') + '</div>' : '')
     + '<div class="card one" style="padding:8px 18px">'
     + (H.setErr ? '<button type="button" class="ghost" id="logTry">Try again</button>' : !H.log ? '<span class="spin"></span> Loading…' : !H.log.length ? '<p class="meta" style="margin:0">No texts yet. Every one shows here from now on.</p>'
       : H.log.map(function (x) {
@@ -704,14 +704,14 @@ function renderSettings() {
   else if (!SET) h += H.setErr ? '<div class="card"><button type="button" class="ghost" id="setTry">Try again</button></div>' : '<div class="card empty"><span class="spin"></span> Loading…</div>';
   else if (p) h += '<div class="card"><div class="two"><div><label class="f" for="xName">Name</label><input type="text" id="xName" maxlength="40" autocomplete="off" value="' + esc(p.name) + '"></div>'
       + '<div><label class="f" for="xMob">Mobile</label><input type="tel" id="xMob" autocomplete="off" placeholder="04…" value="' + esc(mob(p.mobile)) + '"></div></div>'
-      + '<label class="f">Days they work</label>' + nameChips('xDays', DAYS, dayNames(p.days), 'Days they work') + '<p class="hint">Texts only go on these days. A job given to them on a day off is texted at 7am on their next day at work. No days: no texts.</p>'
+      + '<label class="f">Days they work</label>' + nameChips('xDays', DAYS, dayNames(p.days), 'Days they work') + '<p class="hint">Texts only go on these days. A job given to them on a day off is texted at 8am on their next day at work. No days: no texts.</p>'
       + '<label class="f">Days they hear about every new job</label>' + nameChips('xEvery', DAYS, dayNames(p.every), 'Days they hear about every new job') + '<p class="hint">Every new job and every Priority job, not just their own. Leave it empty for only their own.</p>'
       + '<label class="f">Leave</label>' + seg('xLeave', [['0', 'At work'], ['1', 'On leave']], p.away ? '1' : '0')
       + '<div id="xBk"' + (p.away ? '' : ' hidden') + '><label class="f" for="xBack">Back on (optional)</label><input type="date" id="xBack" style="max-width:220px" value="' + esc(p.away ? p.back : '') + '"><p class="hint">No texts until that day, then they start again by themselves.</p></div>'
       + '<label class="tick"><input type="checkbox" id="xTell"' + (p.tell ? ' checked' : '') + '><span><b>Often needs to know about other people’s jobs</b><br><span class="hint">Puts their name under “Also text” on every job, so one tap lets them know. Nothing is sent unless somebody taps it.</span></span></label>'
       + '<label class="tick"><input type="checkbox" id="xPlain"' + (p.plain ? ' checked' : '') + '><span><b>Short texts</b><br><span class="hint">For somebody who does not use the app. Only the place and the job, no link, and another text if the job changes.</span></span></label>'
       + '<div class="acts"><button type="button" class="send" id="xSave">Save</button>' + (p.isNew ? '' : '<button type="button" class="ghost" id="xTest">Send a test text</button><button type="button" class="ghost" id="xDel">Remove</button>') + '</div></div>';
-  else h += '<div class="card"><h3>Text alerts</h3><p>A job you give to somebody texts them. Every new job also texts whoever hears about every job that day (below). New jobs at night wait until 7am, Priority ones go straight away.</p>' + seg('txOn', [['0', 'Off'], ['1', 'On']], SET.on ? '1' : '0')
+  else h += '<div class="card"><h3>Text alerts</h3><p>A job you give to somebody texts them. Every new job also texts whoever hears about every job that day (below). Texts only go between 8am and 5pm. Anything later waits until 8am, Priority too, so phone Craig or Steve if it cannot wait.</p>' + seg('txOn', [['0', 'Off'], ['1', 'On']], SET.on ? '1' : '0')
       + (SET.login ? '' : '<p class="hint">The text service login is not set up yet, so texts cannot be turned on.</p>') + '</div>'
       + '<div class="card"><h3>Who hears about every new job</h3><p>The next 7 days. To change it, pick the person under The team.</p>' + weekHtml() + '</div>'
       + '<div class="card"><h3>The team</h3><p>Who a job can be given to. Pick somebody to change their mobile, days or leave.</p>'
@@ -766,7 +766,7 @@ function load() {
       H.busy = false;
       if (!e && d.ok === false && (d.code === 'pin' || d.code === 'role')) { forgetPin(); H.pinErr = d.code === 'role' ? 'That PIN cannot open the repairs list. Use the reception PIN.' : d.error; H.tab = 'mine'; if (!H.mine) return load(); }
       else if (e || !d.ok) H.err = e || d.error;
-      else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); put('wslrFix.opts', JSON.stringify({ team: d.data.team || [], away: d.data.away || {}, off: d.data.off || {}, texts: d.data.texts || null, contractors: d.data.contractors || [], mgr: !!d.data.manager })); }
+      else { H.err = ''; H.all = d.data; if (d.data.pass) put('wslrFix.pass', d.data.pass); put('wslrFix.opts', JSON.stringify({ team: d.data.team || [], away: d.data.away || {}, off: d.data.off || {}, later: d.data.later || {}, next: d.data.next || '', texts: d.data.texts || null, contractors: d.data.contractors || [], mgr: !!d.data.manager })); }
       if (H.tab === 'form' && $('ideas') && H.all) return drawIdeas();   // 1.9.1: somebody is typing: only the bubbles change
       render();
     });
