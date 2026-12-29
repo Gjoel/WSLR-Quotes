@@ -52,7 +52,7 @@
   <div class="small"><a href="#" id="forget">Forget this device</a></div>
 </div>
 <script>
-var BLOB = {"s":"JGasinNm2c6a6MSfVIX6Cg==","i":"eQXVVPd0v51T1Vfl","d":"ZQInvr0tBXn1ogAvZnqk3KgrZpOBHPT5Q5DlL1eMY8L6MUbOqLkUwhhm39FGrMXpMNcpzpENNYnikv/KeL946pJUzmmpUJW/e6FMy3e76fB39j+1T75e5xKotxKXYFMyhxGOK2QhnlBi9BSQpptBoWauFNtarq3ioGSTLQN8bsDN2w=="};
+var BLOB = {"s":"mEXSX3RlLWn2raBJ5P0ipg==","i":"BM7mm3oaLYHGAAw5","d":"3UL/idms7esEIJwoUb8/7cP2v71Z7oD+kQ4UYgFLsIBR/ISjLCEJO+3uLzxrjLjf3nbLZhZaCGSRG331r1fdM4GeJ+ZaYyeYnPYCGFcOZNwDbGqJpfsfolGfA/ZwN3NlzPCQWs2OLE58NhaF8arWoSgL8dEYsSQl2hk92JgK7DgVZfcNvm5M0NxOlDNooZI0EtVFrkdrSblw9ljvYG7DyxG9mjxBNtRXSF/3bpWK5616b6kO77q+6UmFm8tVQwDaUvC4rK4="};
 var KEY = 'wslr-kitchen-pc';
 function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
 async function unlock(pass) {
@@ -65,7 +65,7 @@ function show(id) { ['ask', 'opening'].forEach(function (x) { document.getElemen
 function store() { try { return localStorage; } catch (e) { return null; } }
 async function openPlanner(pass, keep) {
   var url = await unlock(pass);   // throws on a wrong passcode
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('bad');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec(#t=[0-9a-f]{64})?$/.test(url)) throw new Error('bad');
   var s = store(); if (s) { if (keep) s.setItem(KEY, pass); else s.removeItem(KEY); }
   show('opening');
   location.replace(url);
